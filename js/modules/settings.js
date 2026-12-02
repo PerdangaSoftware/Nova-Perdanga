@@ -1,12 +1,13 @@
 import state, { emit, on } from './state.js';
 import { storage, saveSnapshot } from './storage.js';
-import { updateClockAndDate } from './clock.js';
+import { updateClockAndDate, syncClockInterval } from './clock.js';
 import { updateWeather } from './weather.js';
 import { loadBackground, preCalculateNextBackground, switchToNextWallpaper } from './background.js';
 import { resetWallhavenSession, doFetchWallhaven } from './wallhaven.js';
 import { syncPreviewWithActiveWallpaper, toggleWhDrawer, renderLocalPreviews, renderWallhavenPreviews } from './drawer.js';
 import { applyShortcutsLayout, renderShortcuts } from './shortcuts.js';
-import { applyPalette } from './utils.js';
+import { applyPalette, handleFocusTrap } from './utils.js';
+import { sanitizeWallhavenColor } from './sanitize.js';
 
 export const wallhavenColors = [
     '660000', '990000', 'cc0000', 'cc3333', 'ea4c88', '993399',
@@ -61,8 +62,16 @@ export function initWallhavenColorGrid() {
 export function updateWallhavenColorUI() {
     const badge = document.getElementById('v_wallhaven_color');
     if (badge) {
-        if (state.settings.wallhavenColor) {
-            badge.innerHTML = `<span class="badge-color-dot" style="background:#${state.settings.wallhavenColor}"></span>#${state.settings.wallhavenColor}`;
+        const safeColor = sanitizeWallhavenColor(state.settings.wallhavenColor);
+        if (safeColor !== (state.settings.wallhavenColor || '')) {
+            state.settings.wallhavenColor = safeColor;
+        }
+        if (safeColor) {
+            badge.replaceChildren();
+            const dot = document.createElement('span');
+            dot.className = 'badge-color-dot';
+            dot.style.background = `#${safeColor}`;
+            badge.append(dot, document.createTextNode(`#${safeColor}`));
         } else {
             badge.textContent = 'Any';
         }
@@ -246,7 +255,7 @@ export const updateSetting = async (key, val, triggerFunc) => {
     preCalculateNextBackground(); 
 };
 
-export const toggleSettings = (forceState) => {
+export const toggleSettings = (forceState, focus = true) => {
     const domSettings = document.getElementById('settings');
     const domSettingsToggleBtn = document.getElementById('settings-toggle-btn');
     const domInterface = document.getElementById('interface');
@@ -256,9 +265,20 @@ export const toggleSettings = (forceState) => {
     domSettings.classList.toggle('shown', stateVal);
     domInterface.classList.toggle('pushed', stateVal);
     domSettingsToggleBtn.classList.toggle('active', stateVal);
+    domSettingsToggleBtn.setAttribute('aria-expanded', stateVal ? 'true' : 'false');
+    domSettings.setAttribute('aria-hidden', stateVal ? 'false' : 'true');
     document.body.classList.toggle('settings-open', stateVal);
     localStorage.setItem('nova_settings_open', stateVal ? '1' : '0');
     saveSnapshot();
+
+    if (focus) {
+        if (stateVal) {
+            const closeBtn = document.getElementById('close-settings-btn');
+            if (closeBtn) closeBtn.focus();
+        } else {
+            domSettingsToggleBtn.focus();
+        }
+    }
 };
 
 export function initSettingsUI() {
@@ -420,7 +440,7 @@ export function initSettingsUI() {
     if (time12h) time12h.addEventListener('change', e => updateSetting('time12h', e.target.checked));
 
     const timeSec = document.getElementById('i_time_seconds');
-    if (timeSec) timeSec.addEventListener('change', e => updateSetting('timeSeconds', e.target.checked));
+    if (timeSec) timeSec.addEventListener('change', e => updateSetting('timeSeconds', e.target.checked, syncClockInterval));
 
     const dateEnable = document.getElementById('i_date_enable');
     if (dateEnable) dateEnable.addEventListener('change', e => updateSetting('dateEnabled', e.target.checked));
@@ -474,6 +494,11 @@ export function initSettingsUI() {
     if (btnCloseSettings) {
         btnCloseSettings.addEventListener('click', () => toggleSettings(false));
     }
+
+    document.addEventListener('keydown', (e) => {
+        const panel = document.getElementById('settings');
+        if (panel?.classList.contains('shown')) handleFocusTrap(e, panel);
+    });
 
     document.addEventListener('click', (e) => {
         const domSettings = document.getElementById('settings');

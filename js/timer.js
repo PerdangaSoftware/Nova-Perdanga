@@ -65,7 +65,7 @@
         button.id = 'nova-timer-button';
         button.className = 'nova-timer-button';
         button.innerHTML = `
-            <svg class="nova-timer-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg aria-hidden="true" focusable="false" class="nova-timer-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="13" r="8"/>
                 <path d="M12 9v4l2 2"/>
                 <path d="M9 2h6"/>
@@ -81,13 +81,13 @@
             <div class="nova-timer-widget-header">
                 <span class="nova-timer-widget-title">Timer</span>
                 <button class="nova-timer-collapse-btn" title="Collapse">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                         <path d="M5 12h14"/>
                     </svg>
                 </button>
             </div>
             <div class="nova-timer-circle-container">
-                <svg class="nova-timer-progress-svg" viewBox="0 0 200 200">
+                <svg aria-hidden="true" focusable="false" class="nova-timer-progress-svg" viewBox="0 0 200 200">
                     <circle class="nova-timer-progress-bg" cx="100" cy="100" r="90"/>
                     <circle class="nova-timer-progress-fill" cx="100" cy="100" r="90"/>
                 </svg>
@@ -97,11 +97,11 @@
             </div>
             <div class="nova-timer-controls">
                 <button class="nova-timer-start-btn">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                     <span>Start</span>
                 </button>
                 <button class="nova-timer-reset-btn">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                     <span>Reset</span>
                 </button>
             </div>

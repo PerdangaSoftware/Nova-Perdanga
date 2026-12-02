@@ -2,6 +2,9 @@ import state, { emit } from './state.js';
 import { storage, idb } from './storage.js';
 import { showToast, generateThumbnail } from './utils.js';
 import BackgroundPreloader from './preloader.js';
+import { readWhColorMap, writeWhColorMap } from './wh-colors.js';
+
+export { readWhColorMap, writeWhColorMap };
 
 const apiCache = new Map();
 const inFlightRequests = new Map();
@@ -190,13 +193,13 @@ export async function doFetchWallhaven(requestedPage = null) {
             pool.push(...newItems);
             saveWallhavenPool(pool);
 
-            const colorMap = JSON.parse(localStorage.getItem('nova_wh_colors') || '{}');
+            const colorMap = readWhColorMap();
             newItems.forEach(img => {
                 if (img.colors && img.colors.length > 0) {
                     colorMap[img.path] = img.colors[0];
                 }
             });
-            localStorage.setItem('nova_wh_colors', JSON.stringify(colorMap));
+            writeWhColorMap(colorMap);
 
             const newPaths = newItems.map(i => i.path);
             if (requestedPage === 1) {
@@ -235,13 +238,13 @@ export async function doFetchWallhaven(requestedPage = null) {
                                 latestPool.push(...more);
                                 saveWallhavenPool(latestPool);
                                 localStorage.setItem('nova_wh_api_page', '2');
-                                const colMap = JSON.parse(localStorage.getItem('nova_wh_colors') || '{}');
+                                const colMap = readWhColorMap();
                                 more.forEach(img => {
                                     if (img.colors && img.colors.length > 0) {
                                         colMap[img.path] = img.colors[0];
                                     }
                                 });
-                                localStorage.setItem('nova_wh_colors', JSON.stringify(colMap));
+                                writeWhColorMap(colMap);
                                 if (state.activeDrawerTab === 'wallhaven' && state.currentWhOffset >= 20) {
                                     emit('preview:rerender');
                                 }
@@ -265,7 +268,7 @@ export async function saveCurrentWallhaven() {
     const btn = document.getElementById('b_drawer_save') || document.getElementById('active-card-save-btn') || document.getElementById('b_save_wallhaven');
     const orig = btn ? btn.innerHTML : "";
     if (btn) { 
-        btn.innerHTML = "Saving..."; 
+        btn.textContent = "Saving..."; 
         btn.style.pointerEvents = "none"; 
     }
 
@@ -301,19 +304,19 @@ export async function saveCurrentWallhaven() {
             emit('gallery:updated', { gallery });
             
             if (btn) { 
-                btn.innerHTML = "Saved ✓"; 
+                btn.textContent = "Saved ✓"; 
                 btn.style.color = "#4ade80"; 
             }
             showToast("Wallpaper saved to Local files ✓");
             return true;
         } else {
-            if (btn) btn.innerHTML = "Already Saved!";
+            if (btn) btn.textContent = "Already Saved!";
             showToast("Already in Local files");
             return false;
         }
     } catch(e) {
         if (btn) { 
-            btn.innerHTML = "Error!"; 
+            btn.textContent = "Error!"; 
             btn.style.color = "#f87171"; 
         }
         showToast("Error saving wallpaper");

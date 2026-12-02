@@ -1,4 +1,6 @@
 import state, { defaultSettings } from './state.js';
+import { sanitizeSettings } from './sanitize.js';
+import { migrateSettings, SETTINGS_SCHEMA_VERSION, SNAPSHOT_SCHEMA_VERSION, migrateLocalCaches } from './migrations.js';
 
 export { defaultSettings };
 
@@ -39,6 +41,7 @@ export const idb = {
 export function saveSnapshot() {
     try {
         const snapshot = {
+            snapshotVersion: SNAPSHOT_SCHEMA_VERSION,
             settings: state.settings,
             ui: {
                 settingsOpen: localStorage.getItem('nova_settings_open') === '1',
@@ -58,20 +61,24 @@ export function saveSnapshot() {
             greetingsEnabled: state.settings.greetingsEnabled
         };
         localStorage.setItem('nova_snapshot', JSON.stringify(snapshot));
-    } catch {}
+    } catch (err) {
+        console.warn('Nova: failed to save snapshot', err);
+    }
 }
 
 export const storage = {
     getSettings: async () => {
         const data = await chrome.storage.local.get(['nova_settings']);
-        return data.nova_settings ? structuredClone(data.nova_settings) : structuredClone(defaultSettings);
+        return sanitizeSettings(data.nova_settings || defaultSettings, defaultSettings);
     },
     setSettings: async (newData) => {
+        const safeData = sanitizeSettings(newData, defaultSettings);
+        state.settings = safeData;
         try {
-            localStorage.setItem('nova_settings_cache', JSON.stringify(newData));
+            localStorage.setItem('nova_settings_cache', JSON.stringify(safeData));
             saveSnapshot();
-        } catch {}
-        await chrome.storage.local.set({ nova_settings: newData });
+        } catch (err) { console.warn('Nova: non-critical error', err); }
+        await chrome.storage.local.set({ nova_settings: safeData });
     },
     getGallery: async () => {
         const data = await chrome.storage.local.get(['nova_gallery']);
@@ -83,32 +90,17 @@ export const storage = {
 };
 
 export async function initSettings() {
-    let loaded = await storage.getSettings();
-    state.settings = { ...defaultSettings, ...loaded };
-
-    if (state.settings.bgFrequency === undefined) {
-        state.settings.bgFrequency = state.settings.bgChangeNewTab ? "every_tab" : "never";
-    }
-    if (state.settings.wallhavenQueue === undefined) state.settings.wallhavenQueue = [];
-    if (state.settings.wallhavenHistory === undefined) state.settings.wallhavenHistory = [];
-    if (state.settings.localHistory === undefined) state.settings.localHistory = [];
-    if (state.settings.localOrder === undefined) state.settings.localOrder = "sequential";
-    if (state.settings.shortcutsEnabled === undefined) state.settings.shortcutsEnabled = false;
-    if (state.settings.shortcutsPosition === undefined || !['bottom', 'top'].includes(state.settings.shortcutsPosition)) state.settings.shortcutsPosition = 'bottom';
-    if (state.settings.shortcutsSize === undefined || !['small', 'medium', 'large'].includes(state.settings.shortcutsSize)) state.settings.shortcutsSize = 'medium';
-    if (!Array.isArray(state.settings.shortcuts)) state.settings.shortcuts = structuredClone(defaultSettings.shortcuts);
-    if (state.settings.wallhavenResolution === undefined) state.settings.wallhavenResolution = "";
-    if (state.settings.wallhavenResolutionMode === undefined) state.settings.wallhavenResolutionMode = "atleast";
-    if (state.settings.wallhavenTopRange === undefined) state.settings.wallhavenTopRange = "1M";
-    if (state.settings.wallhavenRatio === undefined) state.settings.wallhavenRatio = "";
-    if (state.settings.wallhavenColor === undefined) state.settings.wallhavenColor = "";
+    migrateLocalCaches();
+    const data = await chrome.storage.local.get(['nova_settings']);
+    const migrated = migrateSettings(data.nova_settings || defaultSettings);
+    state.settings = sanitizeSettings(migrated, defaultSettings);
 
     state.activeDrawerTab = state.settings.bgType === 'local' ? 'local' : 'wallhaven';
     localStorage.setItem('nova_font_cache', state.settings.font);
     try {
         localStorage.setItem('nova_settings_cache', JSON.stringify(state.settings));
         saveSnapshot();
-    } catch {}
+    } catch (err) { console.warn('Nova: non-critical error', err); }
 
     return state.settings;
 }

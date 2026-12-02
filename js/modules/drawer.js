@@ -6,6 +6,7 @@ import { renderGallery, downloadAllWallpapersZip } from './gallery.js';
 import { updatePrevButtonState, updatePreviewHighlight, jumpToActiveWallpaper, updateActiveWallpaperCard, hydrateDrawerHeader, downloadCurrentWallhaven } from './drawer-card.js';
 import { syncLocalPreviewWithCurrentBackground, renderLocalPreviews } from './drawer-local.js';
 import { syncPreviewWithActiveWallpaper, syncPreviewWithCurrentBackground, renderWallhavenPreviews, changeWallhavenPreviewOffset, selectWallhavenPreviewImage, updateWallhavenCategoryChips, submitDrawerQuery, searchWallhavenTag, updateWallhavenTags } from './drawer-wallhaven.js';
+import { handleFocusTrap } from './utils.js';
 
 export {
     updatePrevButtonState,
@@ -27,22 +28,40 @@ export {
     updateWallhavenTags
 };
 
-export function toggleWhDrawer(forceState, shouldSync = true) {
+export function toggleWhDrawer(forceState, shouldSync = true, focus = true) {
     const domWhDrawer = document.getElementById('wallhaven-preview-drawer');
     const domWhDrawerQuickBtn = document.getElementById('wh-drawer-quick-btn');
     if (!domWhDrawer) return;
     const stateVal = forceState !== undefined ? forceState : !domWhDrawer.classList.contains('shown');
     domWhDrawer.classList.toggle('shown', stateVal);
-    if (domWhDrawerQuickBtn) domWhDrawerQuickBtn.classList.toggle('active', stateVal);
+    if (domWhDrawerQuickBtn) {
+        domWhDrawerQuickBtn.classList.toggle('active', stateVal);
+        domWhDrawerQuickBtn.setAttribute('aria-expanded', stateVal ? 'true' : 'false');
+    }
+    domWhDrawer.setAttribute('aria-hidden', stateVal ? 'false' : 'true');
     document.body.classList.toggle('drawer-open', stateVal);
     localStorage.setItem('nova_drawer_open', stateVal ? '1' : '0');
     saveSnapshot();
     if (stateVal && shouldSync) {
         syncPreviewWithActiveWallpaper(null, true);
     }
+
+    if (focus) {
+        if (stateVal) {
+            const closeBtn = document.getElementById('close-wh-drawer-btn');
+            if (closeBtn) closeBtn.focus();
+        } else if (domWhDrawerQuickBtn) {
+            domWhDrawerQuickBtn.focus();
+        }
+    }
 }
 
 export function initDrawer() {
+    document.addEventListener('keydown', (e) => {
+        const panel = document.getElementById('wallhaven-preview-drawer');
+        if (panel?.classList.contains('shown')) handleFocusTrap(e, panel);
+    });
+
     on('preview:sync', async (detail) => {
         await syncPreviewWithActiveWallpaper(detail?.currentUrl);
     });
@@ -173,7 +192,7 @@ export function initDrawer() {
                     resetWallhavenSession();
                     state.currentWhOffset = 0;
                     const grid = document.getElementById('wallhaven-preview-grid');
-                    if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
+                    if (grid) grid.innerHTML = '<div class="wh-preview-empty" role="status" aria-live="polite">Loading...</div>';
                     const countBadge = document.getElementById('v_wallhaven_preview_count');
                     if (countBadge) countBadge.textContent = '...';
                     await doFetchWallhaven(1);
@@ -308,7 +327,7 @@ export function initDrawer() {
             resetWallhavenSession();
             state.currentWhOffset = 0;
             const grid = document.getElementById('wallhaven-preview-grid');
-            if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
+            if (grid) grid.innerHTML = '<div class="wh-preview-empty" role="status" aria-live="polite">Loading...</div>';
             const countBadge = document.getElementById('v_wallhaven_preview_count');
             if (countBadge) countBadge.textContent = '...';
             await storage.setSettings(state.settings);
@@ -330,7 +349,7 @@ export function initDrawer() {
             resetWallhavenSession();
             state.currentWhOffset = 0;
             const grid = document.getElementById('wallhaven-preview-grid');
-            if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
+            if (grid) grid.innerHTML = '<div class="wh-preview-empty" role="status" aria-live="polite">Loading...</div>';
             const countBadge = document.getElementById('v_wallhaven_preview_count');
             if (countBadge) countBadge.textContent = '...';
             await storage.setSettings(state.settings);
@@ -350,7 +369,7 @@ export function initDrawer() {
             resetWallhavenSession();
             state.currentWhOffset = 0;
             const grid = document.getElementById('wallhaven-preview-grid');
-            if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
+            if (grid) grid.innerHTML = '<div class="wh-preview-empty" role="status" aria-live="polite">Loading...</div>';
             const countBadge = document.getElementById('v_wallhaven_preview_count');
             if (countBadge) countBadge.textContent = '...';
             await storage.setSettings(state.settings);
@@ -369,7 +388,7 @@ export function initDrawer() {
             resetWallhavenSession();
             state.currentWhOffset = 0;
             const grid = document.getElementById('wallhaven-preview-grid');
-            if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
+            if (grid) grid.innerHTML = '<div class="wh-preview-empty" role="status" aria-live="polite">Loading...</div>';
             const countBadge = document.getElementById('v_wallhaven_preview_count');
             if (countBadge) countBadge.textContent = '...';
             await storage.setSettings(state.settings);
@@ -416,7 +435,7 @@ export function initDrawer() {
             resetWallhavenSession();
             state.currentWhOffset = 0;
             const grid = document.getElementById('wallhaven-preview-grid');
-            if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
+            if (grid) grid.innerHTML = '<div class="wh-preview-empty" role="status" aria-live="polite">Loading...</div>';
             const countBadge = document.getElementById('v_wallhaven_preview_count');
             if (countBadge) countBadge.textContent = '...';
             await storage.setSettings(state.settings);

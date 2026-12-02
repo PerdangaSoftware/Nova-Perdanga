@@ -149,5 +149,11 @@
 
 ## Privacy
 
-Nova-Perdanga respects your privacy:
-- **No tracking**: All data, settings, and images stay strictly inside your browser.
+Nova-Perdanga stores settings and your local wallpaper library in the browser. It does **not** include its own analytics/tracking code, but some features make requests to third-party services when used:
+
+- **Wallhaven** — wallpaper search and image downloads.
+- **Weather/geolocation providers** (Open-Meteo, MET Norway, 7Timer, wttr.in, Nominatim, freeipapi/geojs) — weather and location lookup.
+- **Search suggestion providers** (Google Suggest, DuckDuckGo, Qwant) — search autocomplete.
+- **DuckDuckGo icon service** — shortcut favicons.
+
+These requests may expose technical metadata such as IP address and query data to those services. Review and limit permissions/features if this matters for your threat model.

@@ -3,41 +3,9 @@ import { storage, idb } from './storage.js';
 import { extractPalette, applyPalette } from './utils.js';
 import BackgroundPreloader from './preloader.js';
 import { fetchWallhavenBatch, getWallhavenPool, doFetchWallhaven } from './wallhaven.js';
+import { isSameWallpaper, getCurrentScreenWallpaperUrl } from './wallpaper.js';
 
-export function isSameWallpaper(url1, url2) {
-    if (!url1 || !url2) return false;
-    if (url1 === url2) return true;
-    const clean1 = String(url1).replace('url(', '').replace(')', '').replace(/"/g, '').replace(/'/g, '').split('?')[0].split('#')[0].trim();
-    const clean2 = String(url2).replace('url(', '').replace(')', '').replace(/"/g, '').replace(/'/g, '').split('?')[0].split('#')[0].trim();
-    if (clean1 === clean2) return true;
-    const id1 = clean1.match(new RegExp('wallhaven-([a-z0-9]+)', 'i'))?.[1] || clean1.match(new RegExp('/([a-z0-9]{6})\\.[a-z]+$', 'i'))?.[1];
-    const id2 = clean2.match(new RegExp('wallhaven-([a-z0-9]+)', 'i'))?.[1] || clean2.match(new RegExp('/([a-z0-9]{6})\\.[a-z]+$', 'i'))?.[1];
-    if (id1 && id2 && id1.toLowerCase() === id2.toLowerCase()) return true;
-    const file1 = clean1.split('/').pop().toLowerCase();
-    const file2 = clean2.split('/').pop().toLowerCase();
-    return file1.length > 3 && file1 === file2;
-}
-
-export function getCurrentScreenWallpaperUrl() {
-    if (state.settings.bgType === 'local') {
-        const startupId = localStorage.getItem('nova_startup_bg_id');
-        return state.settings.selectedLocalBg || startupId || '';
-    }
-    if (state.currentActiveWallhavenUrl) return state.currentActiveWallhavenUrl;
-    const savedActive = localStorage.getItem('nova_active_wh_url');
-    if (savedActive) return savedActive;
-    const bg1 = document.getElementById('bg-1');
-    const bg2 = document.getElementById('bg-2');
-    const activeEl = (state.activeBg === 2 ? bg2 : bg1) || (bg1?.classList.contains('active') ? bg1 : bg2);
-    if (activeEl && activeEl.style.backgroundImage) {
-        const raw = activeEl.style.backgroundImage;
-        const cleaned = raw.replace('url(', '').replace(')', '').replace(/"/g, '').replace(/'/g, '').trim();
-        if (cleaned && cleaned !== 'none') return cleaned;
-    }
-    const startupBg = localStorage.getItem('nova_startup_bg');
-    if (startupBg) return startupBg;
-    return state.settings.wallhavenQueue?.[0] || '';
-}
+export { isSameWallpaper, getCurrentScreenWallpaperUrl };
 
 export function preloadAdjacentLocalWallpapers(gallery, activeId) {
     if (!gallery || gallery.length <= 1) return;
@@ -101,6 +69,7 @@ export async function preCalculateNextBackground() {
             const sliceItems = gallery.slice(targetOffset, targetOffset + 10);
             try {
                 localStorage.setItem('nova_local_slice_cache', JSON.stringify({
+                    v: 1,
                     offset: targetOffset,
                     total: gallery.length,
                     activeId: gallery[targetIndex].id,
@@ -109,7 +78,7 @@ export async function preCalculateNextBackground() {
                         thumb: img.thumb || img.url
                     }))
                 }));
-            } catch {}
+            } catch (err) { console.warn('Nova: background cache/storage failed', err); }
         } else if (settings.bgType === 'wallhaven') {
             const pool = getWallhavenPool();
             let currentIndex = pool.findIndex(item => isSameWallpaper(item.path, state.currentActiveWallhavenUrl || getCurrentScreenWallpaperUrl()));
@@ -131,11 +100,12 @@ export async function preCalculateNextBackground() {
                         resolution: pool[targetIndex].resolution,
                         colors: pool[targetIndex].colors
                     }));
-                } catch {}
+                } catch (err) { console.warn('Nova: background cache/storage failed', err); }
                 const targetOffset = Math.floor(targetIndex / 10) * 10;
                 const sliceItems = pool.slice(targetOffset, targetOffset + 10);
                 try {
                     localStorage.setItem('nova_wh_slice_cache', JSON.stringify({
+                        v: 1,
                         offset: targetOffset,
                         total: parseInt(localStorage.getItem('nova_wh_total') || '0'),
                         currentActive: nextThumbUrl,
@@ -146,7 +116,7 @@ export async function preCalculateNextBackground() {
                             resolution: img.resolution
                         }))
                     }));
-                } catch {}
+                } catch (err) { console.warn('Nova: background cache/storage failed', err); }
             }
         }
 
@@ -162,7 +132,16 @@ export async function preCalculateNextBackground() {
                 if (color) localStorage.setItem('nova_startup_bg_color', JSON.stringify(color));
             }
         }
-    } catch {}
+    } catch (err) { console.warn('Nova: background cache/storage failed', err); }
+}
+
+function setBgImage(el, url) {
+    if (!el) return;
+    if (!url) {
+        el.style.backgroundImage = 'none';
+        return;
+    }
+    el.style.backgroundImage = `url("${String(url).replace(/["\\]/g, '\\$&')}")`;
 }
 
 export async function applyBackground(originalUrl, objectUrl = null, posY = 50) {
@@ -181,7 +160,7 @@ export async function applyBackground(originalUrl, objectUrl = null, posY = 50) 
     const executeSwap = () => {
         if (currentSeq !== state.bgSwitchSeq) return;
 
-        nextEl.style.backgroundImage = `url(${displayUrl})`;
+        setBgImage(nextEl, displayUrl);
         nextEl.style.backgroundPosition = `center ${posY}%`;
         
         void nextEl.offsetWidth;
@@ -293,12 +272,13 @@ export async function switchToNextWallpaper() {
             localStorage.setItem('nova_active_wh_url', nextItem.path);
             try {
                 localStorage.setItem('nova_active_wh_meta', JSON.stringify({
+                    v: 1,
                     path: nextItem.path,
                     thumb: nextItem.thumb,
                     resolution: nextItem.resolution,
                     colors: nextItem.colors
                 }));
-            } catch {}
+            } catch (err) { console.warn('Nova: background cache/storage failed', err); }
             settings.wallhavenQueue = pool.slice(nextIdx).map(p => p.path);
             await storage.setSettings(settings);
             await loadBackground(false, false);
@@ -360,12 +340,13 @@ export async function switchToPrevWallpaper() {
             localStorage.setItem('nova_active_wh_url', prevItem.path);
             try {
                 localStorage.setItem('nova_active_wh_meta', JSON.stringify({
+                    v: 1,
                     path: prevItem.path,
                     thumb: prevItem.thumb,
                     resolution: prevItem.resolution,
                     colors: prevItem.colors
                 }));
-            } catch {}
+            } catch (err) { console.warn('Nova: background cache/storage failed', err); }
             settings.wallhavenQueue = pool.slice(prevIdx).map(p => p.path);
             await storage.setSettings(settings);
             await loadBackground(false, false);
@@ -434,12 +415,13 @@ export async function evaluateFrequencyAdvance(isStartup) {
                     if (pool[nextIdx]) {
                         try {
                             localStorage.setItem('nova_active_wh_meta', JSON.stringify({
+                                v: 1,
                                 path: pool[nextIdx].path,
                                 thumb: pool[nextIdx].thumb,
                                 resolution: pool[nextIdx].resolution,
                                 colors: pool[nextIdx].colors
                             }));
-                        } catch {}
+                        } catch (err) { console.warn('Nova: background cache/storage failed', err); }
                     }
                     settings.wallhavenQueue = pool.slice(nextIdx).map(p => p.path);
                     await storage.setSettings(settings);
@@ -486,9 +468,7 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                         const bg1 = document.getElementById('bg-1');
                         const bg2 = document.getElementById('bg-2');
                         
-                        if (bg1 && bg1.style.backgroundImage !== `url("${displayUrl}")` && bg1.style.backgroundImage !== `url('${displayUrl}')` && bg1.style.backgroundImage !== `url(${displayUrl})`) {
-                            bg1.style.backgroundImage = `url(${displayUrl})`;
-                        }
+                        setBgImage(bg1, displayUrl);
                         if (bg1) {
                             bg1.style.backgroundPosition = `center ${posY}%`;
                             bg1.classList.add('active');
@@ -550,12 +530,13 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                 if (pool[poolIdx]) {
                     try {
                         localStorage.setItem('nova_active_wh_meta', JSON.stringify({
+                            v: 1,
                             path: pool[poolIdx].path,
                             thumb: pool[poolIdx].thumb,
                             resolution: pool[poolIdx].resolution,
                             colors: pool[poolIdx].colors
                         }));
-                    } catch {}
+                    } catch (err) { console.warn('Nova: background cache/storage failed', err); }
                 }
             }
 
@@ -569,9 +550,7 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                     const bg1 = document.getElementById('bg-1');
                     const bg2 = document.getElementById('bg-2');
                     
-                    if (bg1 && bg1.style.backgroundImage !== `url("${currentUrl}")` && bg1.style.backgroundImage !== `url('${currentUrl}')` && bg1.style.backgroundImage !== `url(${currentUrl})`) {
-                        bg1.style.backgroundImage = `url(${currentUrl})`;
-                    }
+                    setBgImage(bg1, currentUrl);
                     if (bg1) {
                         bg1.style.backgroundPosition = `center 50%`;
                         bg1.classList.add('active');

@@ -80,7 +80,9 @@ export function hydrateUI() {
                         document.getElementById('weather-temp').textContent = w.temp;
                         document.getElementById('weather-desc').textContent = w.desc;
                         document.getElementById('weather-icon').textContent = w.icon;
-                        if (w.serviceUrl) domWeather.href = w.serviceUrl;
+                        if (w.serviceUrl) {
+                            try { const u = new URL(String(w.serviceUrl)); if (u.protocol === 'http:' || u.protocol === 'https:') domWeather.href = u.href; } catch {}
+                        }
                     } else {
                         document.getElementById('weather-desc').textContent = "Loading weather...";
                     }
@@ -139,9 +141,17 @@ export function updateClockAndDate() {
     }
 }
 
+function getClockIntervalMs() {
+    return state.settings.timeSeconds ? 250 : 1000;
+}
+
+export function syncClockInterval() {
+    const ms = getClockIntervalMs();
+    if (clockInterval) clearInterval(clockInterval);
+    clockInterval = setInterval(updateClockAndDate, ms);
+}
+
 export function initClock() {
     updateClockAndDate();
-    if (!clockInterval) {
-        clockInterval = setInterval(updateClockAndDate, 200);
-    }
+    syncClockInterval();
 }

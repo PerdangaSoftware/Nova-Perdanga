@@ -83,6 +83,7 @@ export async function renderLocalPreviews(explicitOffset = null) {
 
     try {
         const sliceData = {
+            v: 1,
             offset,
             total: gallery.length,
             activeId,
@@ -92,7 +93,7 @@ export async function renderLocalPreviews(explicitOffset = null) {
             }))
         };
         localStorage.setItem('nova_local_slice_cache', JSON.stringify(sliceData));
-    } catch {}
+    } catch (err) { console.warn('Nova: non-critical error', err); }
 
     const existingItems = grid.querySelectorAll('.wh-preview-item');
     const isSameSlice = existingItems.length === currentSlice.length &&

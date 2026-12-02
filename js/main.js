@@ -1,4 +1,4 @@
-import { hydrateUI, initClock } from './modules/clock.js';
+import { hydrateUI, initClock, syncClockInterval } from './modules/clock.js';
 import { initSettings } from './modules/storage.js';
 import { updateWeather } from './modules/weather.js';
 import { initGallery } from './modules/gallery.js';
@@ -10,10 +10,10 @@ import { loadBackground } from './modules/background.js';
 import { initShortcuts } from './modules/shortcuts.js';
 
 if (localStorage.getItem('nova_settings_open') === '1') {
-    toggleSettings(true);
+    toggleSettings(true, false);
 }
 if (localStorage.getItem('nova_drawer_open') === '1') {
-    toggleWhDrawer(true);
+    toggleWhDrawer(true, true, false);
 }
 if (localStorage.getItem('nova_zen_mode') === '1') {
     document.body.classList.add('zen-mode');
@@ -37,6 +37,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     await initSettings();
     applySettingsToDOM();
+    syncClockInterval();
     initShortcuts();
     updateWeather();
 

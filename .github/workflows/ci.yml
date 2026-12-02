@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: JavaScript syntax check
+        run: node scripts/check-js-syntax.mjs
+      - name: innerHTML policy check
+        run: node scripts/check-innerhtml.mjs
+      - name: Empty catch check
+        run: node scripts/check-empty-catches.mjs
+      - name: Manifest check
+        run: node scripts/check-manifest.mjs
+      - name: No debug check
+        run: node scripts/check-no-debug.mjs
+      - name: Unit tests
+        run: node --test tests/*.test.mjs
