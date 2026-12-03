@@ -7,14 +7,14 @@
         try {
             const raw = localStorage.getItem('nova_snapshot');
             if (raw) snapshot = JSON.parse(raw);
-        } catch {}
+        } catch (err) { console.warn('Nova: boot parse failed', err); }
 
         let s = snapshot?.settings || null;
         if (!s) {
             try {
                 const cached = localStorage.getItem('nova_settings_cache');
                 if (cached) s = JSON.parse(cached);
-            } catch {}
+            } catch (err) { console.warn('Nova: boot parse failed', err); }
         }
         if (!s) s = {};
 
@@ -106,7 +106,7 @@
                     const amb = c.ambient || c;
                     const acc = c.accent || c;
                     hideCss += `:root { --search-bg-r: ${amb.r}; --search-bg-g: ${amb.g}; --search-bg-b: ${amb.b}; --palette-r: ${amb.r}; --palette-g: ${amb.g}; --palette-b: ${amb.b}; --palette-accent-r: ${acc.r}; --palette-accent-g: ${acc.g}; --palette-accent-b: ${acc.b}; --palette-accent: rgb(${acc.r}, ${acc.g}, ${acc.b}); --palette-glow: rgba(${acc.r}, ${acc.g}, ${acc.b}, 0.35); --palette-border: rgba(${acc.r}, ${acc.g}, ${acc.b}, 0.3); --palette-glass: rgba(${amb.r}, ${amb.g}, ${amb.b}, var(--search-bg-opacity, 0.25)); }\n`;
-                } catch {}
+                } catch (err) { console.warn('Nova: boot parse failed', err); }
             }
         }
 
@@ -153,9 +153,14 @@
             const startupBgPos = localStorage.getItem('nova_startup_bg_pos') || '50';
 
             const applyBgStyles = (url) => {
+                if (typeof url !== 'string') return;
+                const safeUrl = url.trim();
+                if (!/^(https?:|blob:|data:image\/)/i.test(safeUrl)) return;
+                const cssUrl = safeUrl.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                const safePos = Math.max(0, Math.min(100, Number(startupBgPos) || 50));
                 const bgStyle = document.createElement('style');
                 bgStyle.id = 'startup-bg-style';
-                bgStyle.textContent = `#bg-1 { background-image: url('${url}'); background-position: center ${startupBgPos}%; }`;
+                bgStyle.textContent = `#bg-1 { background-image: url('${cssUrl}'); background-position: center ${safePos}%; }`;
                 document.head.appendChild(bgStyle);
             };
 

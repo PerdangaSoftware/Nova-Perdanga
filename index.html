@@ -26,7 +26,7 @@
             <div id="time"><h1 id="clock"></h1></div>
             <p id="date"></p>
             
-            <a id="weather" href="#" target="_blank" rel="noopener noreferrer" title="Click for detailed weather">
+            <a id="weather" href="#" target="_blank" rel="noopener noreferrer" title="Click for detailed weather" aria-live="polite" aria-atomic="true">
                 <span id="weather-icon"></span>
                 <span id="weather-temp"></span>
                 <span id="weather-desc"></span>
@@ -41,14 +41,14 @@
                     <input type="text" id="searchbar" placeholder="Search..." autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-suggestions" aria-label="Search the web" />
                     
                     <button type="button" id="search-clear-btn" class="hide" aria-label="Clear search" title="Clear">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
                             <line x1="6" y1="6" x2="18" y2="18"></line>
                         </svg>
                     </button>
 
                     <button type="submit" id="search-btn" aria-label="Search" title="Search">
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="11" cy="11" r="8"></circle>
                             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                         </svg>
@@ -62,17 +62,17 @@
     </main>
 
     <div id="show-settings">
-        <button type="button" id="wh-drawer-quick-btn" class="quick-drawer-btn" aria-label="Toggle wallpaper gallery" title="Browse Wallpapers (W)">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" shape-rendering="geometricPrecision"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <button type="button" id="wh-drawer-quick-btn" class="quick-drawer-btn" aria-label="Toggle wallpaper gallery" aria-expanded="false" aria-controls="wallhaven-preview-drawer" title="Browse Wallpapers (W)">
+            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20" fill="none" shape-rendering="geometricPrecision"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-        <button type="button" id="settings-toggle-btn" aria-label="Toggle settings menu">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" shape-rendering="geometricPrecision">
+        <button type="button" id="settings-toggle-btn" aria-label="Toggle settings menu" aria-expanded="false" aria-controls="settings">
+            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" shape-rendering="geometricPrecision">
                 <path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54A.484.484 0 0 0 13.92 2.4h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.73 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.08.63-.08.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
             </svg>
         </button>
     </div>
 
-    <aside id="settings" aria-label="Settings panel">
+    <aside id="settings" aria-label="Settings panel" aria-hidden="true">
         <div class="settings-main-header">
             <div class="settings-brand">
                 <img src="assets/icons/NovaPerdanga.png" alt="Nova-Perdanga" class="settings-brand-icon">
@@ -82,7 +82,7 @@
                 </div>
             </div>
             <button type="button" id="close-settings-btn" class="close-btn panel-close-btn" aria-label="Close settings" title="Close Settings">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
                     <line x1="6" y1="6" x2="18" y2="18"></line>
                 </svg>
@@ -255,7 +255,7 @@
             <div class="wrapper row-between">
                 <label>Location (Auto)</label>
                 <div class="input-with-btn">
-                    <input type="text" id="i_weather_city" class="dark-input" placeholder="e.g. Kemerovo">
+                    <input type="text" id="i_weather_city" class="dark-input" placeholder="e.g. Kemerovo" autocomplete="off" spellcheck="false">
                     <button type="button" id="b_apply_city" class="icon-btn apply-btn" title="Apply Location" aria-label="Apply location">✓</button>
                 </div>
             </div>
@@ -307,7 +307,7 @@
                         <option value="never">Never</option>
                     </select>
                     <button type="button" id="b_refresh_bg" class="icon-btn" title="Skip to Next Image" aria-label="Skip to next image">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="23 4 23 10 17 10"></polyline>
                             <polyline points="1 20 1 14 7 14"></polyline>
                             <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
@@ -327,7 +327,7 @@
                 <button type="button" id="b_open_wh_drawer" class="wh-hub-launcher-card" title="Open Wallpaper Hub (W)">
                     <div class="wh-hub-launcher-left">
                         <div class="wh-hub-launcher-icon">
-                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none">
+                            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="17" height="17" fill="none">
                                 <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="2"/>
                                 <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/>
                                 <path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -339,8 +339,8 @@
                         </div>
                     </div>
                     <div class="wh-hub-launcher-right">
-                        <span id="v_wallhaven_preview_count_badge" class="badge-count hub-count-pill">0</span>
-                        <svg class="wh-hub-launcher-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <span id="v_wallhaven_preview_count_badge" class="badge-count hub-count-pill" aria-live="polite" aria-atomic="true">0</span>
+                        <svg aria-hidden="true" focusable="false" class="wh-hub-launcher-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="9 18 15 12 9 6"></polyline>
                         </svg>
                     </div>
@@ -394,7 +394,7 @@
         </div>
     </aside>
 
-    <aside id="wallhaven-preview-drawer" aria-label="Wallpaper catalog">
+    <aside id="wallhaven-preview-drawer" aria-label="Wallpaper catalog" aria-hidden="true">
         <div class="wh-drawer-header">
             <div class="wh-drawer-title-group">
                 <div class="drawer-mode-tabs">
@@ -404,14 +404,14 @@
             </div>
             <div class="wh-drawer-header-actions">
                 <button type="button" id="b_refresh_wh_drawer" class="icon-btn-sm" title="Refresh" aria-label="Refresh wallpapers">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="23 4 23 10 17 10"></polyline>
                         <polyline points="1 20 1 14 7 14"></polyline>
                         <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
                     </svg>
                 </button>
                 <button type="button" id="close-wh-drawer-btn" class="close-btn panel-close-btn" aria-label="Close gallery" title="Close Gallery">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
@@ -421,7 +421,7 @@
 
         <div id="drawer-search-bar" class="drawer-search-bar">
             <div class="drawer-search-inner">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
@@ -433,19 +433,19 @@
 
         <div class="wh-drawer-pagination-bar">
             <button type="button" id="b_prev_wh_preview" class="pagination-arrow-btn" title="Previous 10" disabled aria-label="Previous 10">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="15 18 9 12 15 6"></polyline>
                 </svg>
             </button>
             <div class="pagination-info-group">
-                <span id="v_wallhaven_preview_count" class="badge-count"></span>
+                <span id="v_wallhaven_preview_count" class="badge-count" aria-live="polite" aria-atomic="true"></span>
                 <button id="b_drawer_filter_toggle" class="badge-mode-btn" type="button" title="Quick Filters">
                     <span id="v_wallhaven_drawer_mode"></span>
-                    <svg class="filter-toggle-icon" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+                    <svg aria-hidden="true" focusable="false" class="filter-toggle-icon" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
             </div>
             <button type="button" id="b_next_wh_preview" class="pagination-arrow-btn" title="Next 10" disabled aria-label="Next 10">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"></polyline>
                 </svg>
             </button>
@@ -522,7 +522,7 @@
 
                 <div class="active-card-actions-row">
                     <a id="active-card-view-btn" class="active-action-btn active-ext-link" target="_blank" rel="noopener noreferrer">
-                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
                             <polyline points="15 3 21 3 21 9"></polyline>
                             <line x1="10" y1="14" x2="21" y2="3"></line>
@@ -530,7 +530,7 @@
                         <span>Original</span>
                     </a>
                     <button type="button" id="b_drawer_wh_download" class="active-action-btn active-download-btn" title="Download original wallpaper to PC">
-                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1"></path>
                             <polyline points="7 10 12 15 17 10"></polyline>
                             <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -538,7 +538,7 @@
                         <span>Download</span>
                     </button>
                     <button type="button" id="active-card-delete-btn" class="active-action-btn active-del-btn hidden" title="Delete from local gallery">
-                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="3 6 5 6 21 6"></polyline>
                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                         </svg>
@@ -549,7 +549,7 @@
                 <div id="drawer-wh-details-card" class="active-card-tags-section">
                     <div class="active-tags-header" id="drawer-wh-tags-toggle" role="button" tabindex="0" title="Click to collapse / expand tags">
                         <div class="active-tags-title-row">
-                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
                                 <line x1="7" y1="7" x2="7.01" y2="7"></line>
                             </svg>
@@ -559,14 +559,14 @@
                         <span id="drawer-wh-tags-count" class="val-badge wh-tags-badge"></span>
                     </div>
                     <div id="drawer-wh-tags" class="wh-tags-wrap">
-                        <span class="wh-tag-loading">Loading tags...</span>
+                        <span class="wh-tag-loading" role="status" aria-live="polite">Loading tags...</span>
                     </div>
                 </div>
 
                 <div id="drawer-local-pos-card" class="active-card-pos-section hidden">
                     <div class="active-pos-header" id="drawer-local-pos-toggle" role="button" tabindex="0" title="Click to collapse / expand position slider">
                         <div class="active-pos-title-row">
-                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"></path>
                             </svg>
                             <span class="active-pos-heading">Vertical Position</span>
@@ -590,7 +590,7 @@
 
             <div id="drawer-local-actions" class="drawer-local-actions hidden">
                 <button type="button" id="b_drawer_download_all_local" class="action-btn drawer-download-all-btn" title="Export all local wallpapers as ZIP">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1"></path>
                         <polyline points="7 10 12 15 17 10"></polyline>
                         <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -603,19 +603,19 @@
 
         <div class="wh-drawer-footer">
             <button type="button" id="b_drawer_prev_bg" class="action-btn" title="Previous Wallpaper">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
                 Prev
             </button>
             <button type="button" id="b_drawer_next_bg" class="action-btn" title="Next Wallpaper">
                 Next
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
             <button type="button" id="b_drawer_save" class="action-btn" title="Save to Local files">★ Save</button>
         </div>
     </aside>
     <script src="js/hydrate.js"></script>
 
-    <div id="shortcuts-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title">
+    <div id="shortcuts-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="shortcuts-modal-title">
         <div class="modal-card">
             <div class="modal-header">
                 <h3 id="shortcuts-modal-title">Keyboard Shortcuts</h3>
@@ -657,7 +657,7 @@
             <div class="shortcut-dialog-header">
                 <h3 id="shortcut-dialog-title">Add Shortcut</h3>
                 <button type="button" id="b_close_shortcut_dialog" class="icon-btn" aria-label="Close dialog">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 </button>
             </div>
             
@@ -682,35 +682,35 @@
                 <div class="wrapper row-between">
                     <label>Icon</label>
                     <button type="button" id="b_shortcut_upload_icon" class="shortcut-upload-icon-btn" title="Upload custom icon image">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                         Upload
                     </button>
                     <input type="file" id="i_shortcut_icon_file" accept="image/*" class="hidden">
                 </div>
                 <div class="shortcut-preset-icons-row" id="shortcut-preset-icons">
                     <button type="button" class="preset-icon-btn" data-preset="web" title="Globe">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.6"></circle><ellipse cx="12" cy="12" rx="4.5" ry="9.5" stroke="currentColor" stroke-width="1.4"></ellipse><path d="M2.5 12h19" stroke="currentColor" stroke-width="1.6"></path></svg>
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.6"></circle><ellipse cx="12" cy="12" rx="4.5" ry="9.5" stroke="currentColor" stroke-width="1.4"></ellipse><path d="M2.5 12h19" stroke="currentColor" stroke-width="1.6"></path></svg>
                     </button>
                     <button type="button" class="preset-icon-btn" data-preset="film" title="Film / Cinema">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="20" height="20" rx="3"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="20" height="20" rx="3"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>
                     </button>
                     <button type="button" class="preset-icon-btn" data-preset="code" title="Code">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
                     </button>
                     <button type="button" class="preset-icon-btn" data-preset="star" title="Star">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
                     </button>
                     <button type="button" class="preset-icon-btn" data-preset="game" title="Game">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="4"></rect><line x1="6" y1="12" x2="10" y2="12"></line><line x1="8" y1="10" x2="8" y2="14"></line><circle cx="15.5" cy="11.5" r="1" fill="currentColor"></circle><circle cx="17.5" cy="13.5" r="1" fill="currentColor"></circle></svg>
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="4"></rect><line x1="6" y1="12" x2="10" y2="12"></line><line x1="8" y1="10" x2="8" y2="14"></line><circle cx="15.5" cy="11.5" r="1" fill="currentColor"></circle><circle cx="17.5" cy="13.5" r="1" fill="currentColor"></circle></svg>
                     </button>
                     <button type="button" class="preset-icon-btn" data-preset="music" title="Music">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
                     </button>
                     <button type="button" class="preset-icon-btn" data-preset="chat" title="Chat / Social">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                     </button>
                     <button type="button" id="b_shortcut_reset_icon" class="preset-icon-btn reset" title="Auto-detect icon">
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
                     </button>
                 </div>
             </div>
@@ -731,7 +731,7 @@
             </div>
             <div class="wc-header-actions">
                 <a id="wc-external-link" href="#" target="_blank" rel="noopener noreferrer" class="wc-icon-btn" title="Open forecast in new tab">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
                         <polyline points="15 3 21 3 21 9"></polyline>
                         <line x1="10" y1="14" x2="21" y2="3"></line>

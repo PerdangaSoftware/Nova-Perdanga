@@ -170,12 +170,13 @@ export async function updateActiveWallpaperCard() {
         if (meta) {
             try {
                 localStorage.setItem('nova_active_wh_meta', JSON.stringify({
+                    v: 1,
                     path: meta.path,
                     thumb: meta.thumb,
                     resolution: meta.resolution,
                     colors: meta.colors
                 }));
-            } catch {}
+            } catch (err) { console.warn('Nova: non-critical error', err); }
         } else {
             try {
                 const cachedMeta = localStorage.getItem('nova_active_wh_meta');
@@ -185,7 +186,7 @@ export async function updateActiveWallpaperCard() {
                         meta = parsed;
                     }
                 }
-            } catch {}
+            } catch (err) { console.warn('Nova: non-critical error', err); }
         }
 
         const thumbUrl = meta?.thumb || currentUrl;
@@ -280,7 +281,7 @@ export async function downloadCurrentWallhaven() {
     const btn = document.getElementById('b_drawer_wh_download');
     const origHtml = btn ? btn.innerHTML : '';
     if (btn) {
-        btn.innerHTML = '<svg class="nova-spin" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>Saving...</span>';
+        btn.innerHTML = '<svg aria-hidden="true" focusable="false" class="nova-spin" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>Saving...</span>';
         btn.style.pointerEvents = 'none';
     }
 
@@ -335,7 +336,7 @@ export async function downloadCurrentWallhaven() {
         setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
 
         if (btn) {
-            btn.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#2dd4bf" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg><span style="color:#2dd4bf">Saved</span>';
+            btn.innerHTML = '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#2dd4bf" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg><span style="color:#2dd4bf">Saved</span>';
             setTimeout(() => {
                 btn.innerHTML = origHtml;
                 btn.style.pointerEvents = '';

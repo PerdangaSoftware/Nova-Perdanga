@@ -927,7 +927,12 @@ export function renderWeatherCard(data, serviceUrl) {
 
     if (cityEl) cityEl.textContent = data.city || 'Local';
     if (badgeEl) badgeEl.textContent = data.provider || 'Forecast';
-    if (extLink && serviceUrl) extLink.href = serviceUrl;
+    if (extLink && serviceUrl) {
+        try {
+            const u = new URL(String(serviceUrl));
+            if (u.protocol === 'http:' || u.protocol === 'https:') extLink.href = u.href;
+        } catch {}
+    }
 
     if (data.current) {
         if (iconEl) iconEl.textContent = data.current.icon || '☀️';
@@ -939,13 +944,25 @@ export function renderWeatherCard(data, serviceUrl) {
     }
 
     if (hourlyListEl && Array.isArray(data.hourly)) {
-        hourlyListEl.innerHTML = data.hourly.map(item => `
-            <div class="wc-hourly-item">
-                <span class="wc-hourly-time">${item.time}</span>
-                <span class="wc-hourly-icon">${item.icon}</span>
-                <span class="wc-hourly-temp">${item.temp}</span>
-            </div>
-        `).join('');
+        hourlyListEl.replaceChildren(...data.hourly.map(item => {
+            const wrap = document.createElement('div');
+            wrap.className = 'wc-hourly-item';
+
+            const time = document.createElement('span');
+            time.className = 'wc-hourly-time';
+            time.textContent = String(item?.time ?? '');
+
+            const icon = document.createElement('span');
+            icon.className = 'wc-hourly-icon';
+            icon.textContent = String(item?.icon ?? '');
+
+            const temp = document.createElement('span');
+            temp.className = 'wc-hourly-temp';
+            temp.textContent = String(item?.temp ?? '');
+
+            wrap.append(time, icon, temp);
+            return wrap;
+        }));
     }
 
     if (dailyListEl && Array.isArray(data.daily)) {
@@ -956,28 +973,53 @@ export function renderWeatherCard(data, serviceUrl) {
         const globalMax = hasRange ? Math.max(...numericMaxs) : 100;
         const span = Math.max(1, globalMax - globalMin);
 
-        dailyListEl.innerHTML = data.daily.map(item => {
+        dailyListEl.replaceChildren(...data.daily.map(item => {
             let leftPct = 0;
             let widthPct = 100;
-            if (hasRange && typeof item.minVal === 'number' && typeof item.maxVal === 'number') {
+            if (hasRange && typeof item?.minVal === 'number' && typeof item?.maxVal === 'number') {
                 leftPct = Math.max(0, Math.min(88, ((item.minVal - globalMin) / span) * 100));
                 widthPct = Math.max(12, Math.min(100 - leftPct, ((item.maxVal - item.minVal) / span) * 100));
             }
-            return `
-                <div class="wc-daily-item">
-                    <span class="wc-daily-name">${item.day}</span>
-                    <span class="wc-daily-icon">${item.icon}</span>
-                    <span class="wc-daily-desc">${item.desc}</span>
-                    <div class="wc-daily-range">
-                        <span class="wc-daily-min">${item.minTemp}</span>
-                        <div class="wc-daily-bar-track">
-                            <div class="wc-daily-bar-fill" style="left: ${leftPct.toFixed(1)}%; width: ${widthPct.toFixed(1)}%;"></div>
-                        </div>
-                        <span class="wc-daily-max">${item.maxTemp}</span>
-                    </div>
-                </div>
-            `;
-        }).join('');
+
+            const row = document.createElement('div');
+            row.className = 'wc-daily-item';
+
+            const day = document.createElement('span');
+            day.className = 'wc-daily-name';
+            day.textContent = String(item?.day ?? '');
+
+            const icon = document.createElement('span');
+            icon.className = 'wc-daily-icon';
+            icon.textContent = String(item?.icon ?? '');
+
+            const desc = document.createElement('span');
+            desc.className = 'wc-daily-desc';
+            desc.textContent = String(item?.desc ?? '');
+
+            const range = document.createElement('div');
+            range.className = 'wc-daily-range';
+
+            const min = document.createElement('span');
+            min.className = 'wc-daily-min';
+            min.textContent = String(item?.minTemp ?? '');
+
+            const track = document.createElement('div');
+            track.className = 'wc-daily-bar-track';
+
+            const fill = document.createElement('div');
+            fill.className = 'wc-daily-bar-fill';
+            fill.style.left = `${leftPct.toFixed(1)}%`;
+            fill.style.width = `${widthPct.toFixed(1)}%`;
+            track.appendChild(fill);
+
+            const max = document.createElement('span');
+            max.className = 'wc-daily-max';
+            max.textContent = String(item?.maxTemp ?? '');
+
+            range.append(min, track, max);
+            row.append(day, icon, desc, range);
+            return row;
+        }));
     }
 }
 
@@ -1232,6 +1274,7 @@ export async function updateWeather(force = false) {
         domWeather.classList.remove('hidden');
 
         localStorage.setItem('nova_weather_cache', JSON.stringify({
+            cacheVersion: 1,
             temp: weatherData.temp,
             desc: `${weatherData.desc}, ${displayCity}`,
             icon: weatherData.icon,

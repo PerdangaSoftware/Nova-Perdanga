@@ -1,16 +1,28 @@
 import state from './state.js';
-import { storage, saveSnapshot } from './storage.js';
-import { showToast } from './utils.js';
+import { showToast, handleFocusTrap } from './utils.js';
 import { loadBackground, switchToNextWallpaper, switchToPrevWallpaper } from './background.js';
 import { saveCurrentWallhaven } from './wallhaven.js';
 import { toggleSettings, updateSetting } from './settings.js';
 import { toggleWhDrawer, syncPreviewWithActiveWallpaper } from './drawer.js';
 
-export const toggleShortcutsModal = (forceState) => {
+let shortcutsModalLastFocus = null;
+
+export const toggleShortcutsModal = (forceState, focus = true) => {
     const shortcutsModal = document.getElementById('shortcuts-modal');
     if (!shortcutsModal) return;
     const stateVal = forceState !== undefined ? forceState : shortcutsModal.classList.contains('hidden');
     shortcutsModal.classList.toggle('hidden', !stateVal);
+    shortcutsModal.setAttribute('aria-hidden', stateVal ? 'false' : 'true');
+    if (focus) {
+        if (stateVal) {
+            shortcutsModalLastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            const closeBtn = document.getElementById('close-shortcuts-btn');
+            if (closeBtn) closeBtn.focus();
+        } else if (shortcutsModalLastFocus) {
+            shortcutsModalLastFocus.focus();
+            shortcutsModalLastFocus = null;
+        }
+    }
 };
 
 export const toggleZenMode = (forceState, silent = false) => {
@@ -36,6 +48,11 @@ export function initHotkeys() {
         });
     }
 
+    document.addEventListener('keydown', (e) => {
+        const modal = document.getElementById('shortcuts-modal');
+        if (modal && !modal.classList.contains('hidden')) handleFocusTrap(e, modal);
+    });
+
     document.addEventListener('dblclick', (e) => {
         if (e.target === document.body || e.target.id === 'interface' || e.target.id === 'background-wrapper' || e.target.id === 'bg-overlay') {
             toggleZenMode();
@@ -51,6 +68,8 @@ export function initHotkeys() {
         const domWhDrawer = document.getElementById('wallhaven-preview-drawer');
         const domSettings = document.getElementById('settings');
         const searchInput = document.getElementById('searchbar');
+        const shortcutDialog = document.getElementById('shortcut-dialog');
+        if (shortcutDialog?.open) return;
 
         if (key === 'escape' || code === 'Escape') {
             if (shortcutsModal && !shortcutsModal.classList.contains('hidden')) {

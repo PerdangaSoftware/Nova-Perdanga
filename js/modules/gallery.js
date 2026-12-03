@@ -1,7 +1,8 @@
-import state, { emit, on } from './state.js';
+import state, { emit, on, defaultSettings } from './state.js';
 import { storage, idb } from './storage.js';
 import { createZip, parseZip, generateThumbnail, base64ToBlob } from './utils.js';
-import { loadBackground, preCalculateNextBackground } from './background.js';
+import { loadBackground } from './background.js';
+import { sanitizeSettings, sanitizeHttpUrl, sanitizeDataImageUrl, sanitizeTimerSettings, sanitizeTimerState } from './sanitize.js';
 
 export async function renderGallery() {
     const counterEl = document.getElementById('gallery-count');
@@ -52,7 +53,7 @@ export async function downloadAllWallpapersZip(btnElement = null) {
         const usedNames = new Set();
 
         for (let i = 0; i < gallery.length; i++) {
-            if (btn) btn.innerHTML = `Packaging (${i + 1}/${gallery.length})...`;
+            if (btn) btn.textContent = `Packaging (${i + 1}/${gallery.length})...`;
             await new Promise(r => setTimeout(r, 10));
 
             const item = gallery[i];
@@ -116,7 +117,7 @@ export async function downloadAllWallpapersZip(btnElement = null) {
 
         if (filesToZip.length === 0) throw new Error("No wallpapers found");
 
-        if (btn) btn.innerHTML = "Creating ZIP...";
+        if (btn) btn.textContent = "Creating ZIP...";
         await new Promise(r => setTimeout(r, 10));
 
         const zipBlob = createZip(filesToZip);
@@ -130,12 +131,12 @@ export async function downloadAllWallpapersZip(btnElement = null) {
         setTimeout(() => URL.revokeObjectURL(zipUrl), 10000);
 
         if (btn) {
-            btn.innerHTML = "Saved ✓";
+            btn.textContent = "Saved ✓";
             btn.style.color = "var(--accent-green)";
         }
     } catch (e) {
         if (btn) {
-            btn.innerHTML = "Error!";
+            btn.textContent = "Error!";
             btn.style.color = "var(--accent-red)";
         }
     }
@@ -174,7 +175,7 @@ export function initGallery() {
     if (btnExport) {
         btnExport.addEventListener('click', async () => {
             const origText = btnExport.innerHTML;
-            btnExport.innerHTML = "Exporting..."; 
+            btnExport.textContent = "Exporting..."; 
             btnExport.style.pointerEvents = "none";
 
             try {
@@ -198,7 +199,7 @@ export function initGallery() {
 
                 for (let i = 0; i < gallery.length; i++) {
                     const item = gallery[i];
-                    btnExport.innerHTML = `Exporting (${i + 1}/${gallery.length})...`;
+                    btnExport.textContent = `Exporting (${i + 1}/${gallery.length})...`;
                     await new Promise(r => setTimeout(r, 0));
 
                     let blob = null;
@@ -236,7 +237,7 @@ export function initGallery() {
                     data: configBytes
                 });
 
-                btnExport.innerHTML = "Creating ZIP...";
+                btnExport.textContent = "Creating ZIP...";
                 await new Promise(r => setTimeout(r, 0));
 
                 const zipBlob = createZip(zipFiles);
@@ -251,7 +252,7 @@ export function initGallery() {
                 
                 setTimeout(() => URL.revokeObjectURL(downloadUrl), 5000);
                 
-                btnExport.innerHTML = "Success ✓";
+                btnExport.textContent = "Success ✓";
                 btnExport.style.color = "var(--accent-green)";
             } catch (err) {
                 btnExport.innerHTML = "Error!";
@@ -275,7 +276,7 @@ export function initGallery() {
             const btnLabel = document.getElementById('b_import_label');
             const origText = btnLabel ? btnLabel.innerHTML : '';
             if (btnLabel) {
-                btnLabel.innerHTML = "Importing..."; 
+                btnLabel.textContent = "Importing..."; 
                 btnLabel.style.pointerEvents = "none";
             }
 
@@ -284,7 +285,7 @@ export function initGallery() {
                 const isZip = (head[0] === 0x50 && head[1] === 0x4B && head[2] === 0x03 && head[3] === 0x04) || file.name.endsWith('.zip');
 
                 if (isZip) {
-                    if (btnLabel) btnLabel.innerHTML = "Reading ZIP...";
+                    if (btnLabel) btnLabel.textContent = "Reading ZIP...";
                     await new Promise(r => setTimeout(r, 0));
 
                     const files = await parseZip(file);
@@ -292,20 +293,44 @@ export function initGallery() {
 
                     const configText = new TextDecoder().decode(files['config.json']);
                     const importedData = JSON.parse(configText);
+                    if (!importedData || typeof importedData !== 'object') throw new Error('Invalid config');
 
-                    if (importedData.settings) await storage.setSettings(importedData.settings);
-                    if (importedData.timerSettings) {
-                        await chrome.storage.local.set({ nova_timer_settings: importedData.timerSettings });
+                    if (importedData.settings && typeof importedData.settings === 'object') {
+                        await storage.setSettings(sanitizeSettings(importedData.settings, defaultSettings));
                     }
-                    if (importedData.timerState) {
-                        await chrome.storage.local.set({ nova_timer_state: importedData.timerState });
+                    if (importedData.timerSettings && typeof importedData.timerSettings === 'object' && !Array.isArray(importedData.timerSettings)) {
+                        await chrome.storage.local.set({ nova_timer_settings: sanitizeTimerSettings(importedData.timerSettings) });
+                    }
+                    if (importedData.timerState && typeof importedData.timerState === 'object' && !Array.isArray(importedData.timerState)) {
+                        await chrome.storage.local.set({ nova_timer_state: sanitizeTimerState(importedData.timerState) });
                     }
 
-                    if (importedData.gallery) {
+                    if (Array.isArray(importedData.gallery)) {
+                        const safeGallery = [];
                         const total = importedData.gallery.length;
                         for (let i = 0; i < total; i++) {
-                            const item = importedData.gallery[i];
-                            if (btnLabel) btnLabel.innerHTML = `Importing (${i + 1}/${total})...`;
+                            const rawItem = importedData.gallery[i];
+                            if (!rawItem || typeof rawItem !== 'object') continue;
+                            const item = {
+                                id: String(rawItem.id || '').slice(0, 120),
+                                type: rawItem.type === 'wallhaven' ? 'wallhaven' : 'local',
+                                positionY: Number.isFinite(Number(rawItem.positionY)) ? Math.min(100, Math.max(0, Number(rawItem.positionY))) : 50
+                            };
+                            if (!item.id) continue;
+                            if (typeof rawItem.url === 'string') {
+                                const safeUrl = sanitizeHttpUrl(rawItem.url, { allowEmpty: true });
+                                if (safeUrl) item.url = safeUrl;
+                            }
+                            if (typeof rawItem.thumb === 'string') {
+                                const safeDataThumb = sanitizeDataImageUrl(rawItem.thumb);
+                                if (safeDataThumb) item.thumb = safeDataThumb;
+                                else {
+                                    const safeThumb = sanitizeHttpUrl(rawItem.thumb, { allowEmpty: true });
+                                    if (safeThumb) item.thumb = safeThumb;
+                                }
+                            }
+
+                            if (btnLabel) btnLabel.textContent = `Importing (${i + 1}/${total})...`;
                             await new Promise(r => setTimeout(r, 0));
 
                             const imgKey = `images/${item.id}`;
@@ -322,53 +347,90 @@ export function initGallery() {
 
                                 item.thumb = await generateThumbnail(blob);
                             }
+                            if (item.type === 'wallhaven' && !item.url && !item.thumb) continue;
+                            safeGallery.push(item);
                         }
-                        await storage.setGallery(importedData.gallery);
+                        await storage.setGallery(safeGallery);
                     }
                 } else {
                     const fileContent = await file.text();
                     await new Promise(r => setTimeout(r, 10)); 
                     
                     const importedData = JSON.parse(fileContent);
-                    if (importedData.settings) await storage.setSettings(importedData.settings);
-                    
-                    if (importedData.timerSettings) {
-                        await chrome.storage.local.set({ nova_timer_settings: importedData.timerSettings });
+                    if (!importedData || typeof importedData !== 'object') throw new Error('Invalid config');
+
+                    if (importedData.settings && typeof importedData.settings === 'object') {
+                        await storage.setSettings(sanitizeSettings(importedData.settings, defaultSettings));
                     }
-                    if (importedData.timerState) {
-                        await chrome.storage.local.set({ nova_timer_state: importedData.timerState });
+                    if (importedData.timerSettings && typeof importedData.timerSettings === 'object' && !Array.isArray(importedData.timerSettings)) {
+                        await chrome.storage.local.set({ nova_timer_settings: sanitizeTimerSettings(importedData.timerSettings) });
+                    }
+                    if (importedData.timerState && typeof importedData.timerState === 'object' && !Array.isArray(importedData.timerState)) {
+                        await chrome.storage.local.set({ nova_timer_state: sanitizeTimerState(importedData.timerState) });
                     }
 
-                    if (importedData.images) {
+                    const galleryMap = new Map();
+                    if (Array.isArray(importedData.gallery)) {
+                        for (const rawItem of importedData.gallery) {
+                            if (!rawItem || typeof rawItem !== 'object') continue;
+                            const id = String(rawItem.id || '').slice(0, 120);
+                            if (!id) continue;
+                            const item = {
+                                id,
+                                type: rawItem.type === 'wallhaven' ? 'wallhaven' : 'local',
+                                positionY: Number.isFinite(Number(rawItem.positionY)) ? Math.min(100, Math.max(0, Number(rawItem.positionY))) : 50
+                            };
+                            if (typeof rawItem.url === 'string') {
+                                const safeUrl = sanitizeHttpUrl(rawItem.url, { allowEmpty: true });
+                                if (safeUrl) item.url = safeUrl;
+                            }
+                            if (typeof rawItem.thumb === 'string') {
+                                const safeDataThumb = sanitizeDataImageUrl(rawItem.thumb);
+                                if (safeDataThumb) item.thumb = safeDataThumb;
+                                else {
+                                    const safeThumb = sanitizeHttpUrl(rawItem.thumb, { allowEmpty: true });
+                                    if (safeThumb) item.thumb = safeThumb;
+                                }
+                            }
+                            galleryMap.set(id, item);
+                        }
+                    }
+
+                    if (importedData.images && typeof importedData.images === 'object' && !Array.isArray(importedData.images)) {
                         const imageEntries = Object.entries(importedData.images);
                         for (let i = 0; i < imageEntries.length; i++) {
-                            const [id, base64] = imageEntries[i];
-                            if (btnLabel) btnLabel.innerHTML = `Importing (${i + 1}/${imageEntries.length})...`;
+                            const [rawId, base64] = imageEntries[i];
+                            const id = String(rawId || '').slice(0, 120);
+                            const safeBase64 = sanitizeDataImageUrl(base64, 15_000_000);
+                            if (!id || !safeBase64) continue;
+                            if (btnLabel) btnLabel.textContent = `Importing (${i + 1}/${imageEntries.length})...`;
                             await new Promise(r => setTimeout(r, 0));
 
-                            const blob = await base64ToBlob(base64);
+                            const blob = await base64ToBlob(safeBase64);
                             await idb.set(id, blob);
 
-                            if (importedData.gallery) {
-                                const gItem = importedData.gallery.find(g => g.id === id);
-                                if (gItem && (!gItem.thumb || !gItem.thumb.startsWith('data:'))) {
-                                    gItem.thumb = await generateThumbnail(blob);
-                                }
+                            const gItem = galleryMap.get(id);
+                            if (gItem && (!gItem.thumb || !gItem.thumb.startsWith('data:image/'))) {
+                                gItem.thumb = await generateThumbnail(blob);
                             }
                         }
                     }
 
-                    if (importedData.gallery) await storage.setGallery(importedData.gallery);
+                    if (galleryMap.size > 0) {
+                        const safeGallery = Array.from(galleryMap.values()).filter(item => item.type !== 'wallhaven' || item.url || item.thumb);
+                        await storage.setGallery(safeGallery);
+                    }
                 }
 
                 if (btnLabel) {
-                    btnLabel.innerHTML = "Success! Reloading...";
+                    btnLabel.textContent = "Success! Reloading...";
                     btnLabel.style.color = "var(--accent-green)";
                 }
                 setTimeout(() => window.location.reload(), 1200);
             } catch (err) {
+                console.error('Nova: import failed', err);
                 if (btnLabel) {
-                    btnLabel.innerHTML = "Invalid File";
+                    btnLabel.textContent = "Invalid File";
                     btnLabel.style.color = "var(--accent-red)";
                     setTimeout(() => { 
                         btnLabel.innerHTML = origText; 

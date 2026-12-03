@@ -1,4 +1,10 @@
+import { sanitizeSettings } from './sanitize.js';
+import { SETTINGS_SCHEMA_VERSION, migrateSnapshot } from './migrations.js';
+
+export { SETTINGS_SCHEMA_VERSION };
+
 export const defaultSettings = {
+    settingsSchemaVersion: SETTINGS_SCHEMA_VERSION,
     font: "'Outfit', sans-serif",
     textColor: "#ffffff",
     searchAutoColor: true,
@@ -52,34 +58,21 @@ export const defaultSettings = {
 
 function getInitialSettings() {
     try {
-        const validEngines = ['google', 'ddg', 'brave', 'startpage', 'qwant'];
         const rawSnap = localStorage.getItem('nova_snapshot');
         if (rawSnap) {
-            const snap = JSON.parse(rawSnap);
+            const snap = migrateSnapshot(JSON.parse(rawSnap));
             if (snap && snap.settings) {
-                const s = { ...defaultSettings, ...snap.settings };
-                if (!validEngines.includes(s.engine)) s.engine = 'google';
-                if (!['sequential', 'random'].includes(s.localOrder)) s.localOrder = 'sequential';
-                if (s.shortcutsEnabled === undefined) s.shortcutsEnabled = false;
-                if (!['bottom', 'top'].includes(s.shortcutsPosition)) s.shortcutsPosition = 'bottom';
-                if (!['small', 'medium', 'large'].includes(s.shortcutsSize)) s.shortcutsSize = 'medium';
-                if (!Array.isArray(s.shortcuts)) s.shortcuts = structuredClone(defaultSettings.shortcuts);
-                return s;
+                return sanitizeSettings(snap.settings, defaultSettings);
             }
         }
         const cached = localStorage.getItem('nova_settings_cache');
         if (cached) {
-            const s = { ...defaultSettings, ...JSON.parse(cached) };
-            if (!validEngines.includes(s.engine)) s.engine = 'google';
-            if (!['sequential', 'random'].includes(s.localOrder)) s.localOrder = 'sequential';
-            if (s.shortcutsEnabled === undefined) s.shortcutsEnabled = false;
-            if (!['bottom', 'top'].includes(s.shortcutsPosition)) s.shortcutsPosition = 'bottom';
-            if (!['small', 'medium', 'large'].includes(s.shortcutsSize)) s.shortcutsSize = 'medium';
-            if (!Array.isArray(s.shortcuts)) s.shortcuts = structuredClone(defaultSettings.shortcuts);
-            return s;
+            return sanitizeSettings(JSON.parse(cached), defaultSettings);
         }
-    } catch {}
-    return { ...defaultSettings };
+    } catch (err) {
+        console.warn('Nova: failed to read initial settings', err);
+    }
+    return structuredClone(defaultSettings);
 }
 
 const state = {

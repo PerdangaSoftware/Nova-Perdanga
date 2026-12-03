@@ -1,7 +1,7 @@
 import state, { emit } from './state.js';
 import { storage } from './storage.js';
 import { isSameWallpaper, getCurrentScreenWallpaperUrl, loadBackground } from './background.js';
-import { getWallhavenPool, fetchWallhavenBatch, resetWallhavenSession, doFetchWallhaven } from './wallhaven.js';
+import { getWallhavenPool, fetchWallhavenBatch, resetWallhavenSession, doFetchWallhaven, readWhColorMap, writeWhColorMap } from './wallhaven.js';
 import { updatePrevButtonState, updatePreviewHighlight, updateActiveWallpaperCard } from './drawer-card.js';
 import { renderLocalPreviews } from './drawer-local.js';
 
@@ -183,6 +183,7 @@ export function renderWallhavenPreviews(explicitOffset = null) {
 
     try {
         const sliceData = {
+            v: 1,
             offset,
             total,
             currentActive,
@@ -194,7 +195,7 @@ export function renderWallhavenPreviews(explicitOffset = null) {
             }))
         };
         localStorage.setItem('nova_wh_slice_cache', JSON.stringify(sliceData));
-    } catch {}
+    } catch (err) { console.warn('Nova: non-critical error', err); }
 
     const existingItems = grid.querySelectorAll('.wh-preview-item');
     const isSameSlice = existingItems.length === currentSlice.length &&
@@ -292,12 +293,13 @@ export async function selectWallhavenPreviewImage(img) {
     localStorage.setItem('nova_active_wh_url', img.path);
     try {
         localStorage.setItem('nova_active_wh_meta', JSON.stringify({
+            v: 1,
             path: img.path,
             thumb: img.thumb,
             resolution: img.resolution,
             colors: img.colors
         }));
-    } catch {}
+    } catch (err) { console.warn('Nova: non-critical error', err); }
 
     const pool = getWallhavenPool();
     const clickedIdx = pool.findIndex(p => isSameWallpaper(p.path, img.path));
@@ -309,9 +311,9 @@ export async function selectWallhavenPreviewImage(img) {
     }
 
     if (img.colors && img.colors.length > 0) {
-        const colorMap = JSON.parse(localStorage.getItem('nova_wh_colors') || '{}');
+        const colorMap = readWhColorMap();
         colorMap[img.path] = img.colors[0];
-        localStorage.setItem('nova_wh_colors', JSON.stringify(colorMap));
+        writeWhColorMap(colorMap);
     }
 
     state.settings.bgType = 'wallhaven';
@@ -364,7 +366,7 @@ export async function submitDrawerQuery() {
     resetWallhavenSession();
     state.currentWhOffset = 0;
     const grid = document.getElementById('wallhaven-preview-grid');
-    if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
+    if (grid) grid.innerHTML = '<div class="wh-preview-empty" role="status" aria-live="polite">Loading...</div>';
     const countBadge = document.getElementById('v_wallhaven_preview_count');
     if (countBadge) countBadge.textContent = '...';
     await storage.setSettings(state.settings);
@@ -387,11 +389,14 @@ try {
     const stored = localStorage.getItem('nova_wh_tags_cache');
     if (stored) {
         const parsed = JSON.parse(stored);
-        for (const [k, v] of Object.entries(parsed)) {
-            whTagsCache.set(k, v);
+        const entries = (parsed && parsed.v === 1 && parsed.entries && typeof parsed.entries === 'object')
+            ? parsed.entries
+            : (parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {});
+        for (const [k, v] of Object.entries(entries)) {
+            if (Array.isArray(v)) whTagsCache.set(k, v);
         }
     }
-} catch {}
+} catch (err) { console.warn('Nova: non-critical error', err); }
 
 function saveWhTagsCache() {
     try {
@@ -401,8 +406,8 @@ function saveWhTagsCache() {
         for (const [k, v] of recent) {
             obj[k] = v;
         }
-        localStorage.setItem('nova_wh_tags_cache', JSON.stringify(obj));
-    } catch {}
+        localStorage.setItem('nova_wh_tags_cache', JSON.stringify({ v: 1, entries: obj }));
+    } catch (err) { console.warn('Nova: non-critical error', err); }
 }
 
 let currentWhTagsSeq = 0;
@@ -455,7 +460,7 @@ export async function updateWallhavenTags(wallpaperUrl, isImmediate = false) {
     }
 
     if (tagsWrap.children.length === 0 || tagsWrap.querySelector('.wh-tag-empty')) {
-        tagsWrap.innerHTML = '<div class="wh-tag-loading"><svg class="nova-spin" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>Loading tags...</span></div>';
+        tagsWrap.innerHTML = '<div class="wh-tag-loading" role="status" aria-live="polite"><svg aria-hidden="true" focusable="false" class="nova-spin" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>Loading tags...</span></div>';
     } else {
         tagsWrap.classList.add('loading-fade');
     }

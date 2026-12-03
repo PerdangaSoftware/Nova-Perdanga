@@ -1,0 +1,20 @@
+{
+  "name": "nova-perdanga",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:syntax": "node scripts/check-js-syntax.mjs",
+    "check:innerhtml": "node scripts/check-innerhtml.mjs",
+    "check:empty-catch": "node scripts/check-empty-catches.mjs",
+    "check:manifest": "node scripts/check-manifest.mjs",
+    "check:no-debug": "node scripts/check-no-debug.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write \"js/**/*.js\" \"scripts/**/*.mjs\" \"tests/**/*.mjs\" \"*.json\" \"*.md\"",
+    "check": "node scripts/check-js-syntax.mjs && node scripts/check-innerhtml.mjs && node scripts/check-empty-catches.mjs && node scripts/check-manifest.mjs && node scripts/check-no-debug.mjs && node --test tests/*.test.mjs && npm run lint"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1"
+  }
+}
