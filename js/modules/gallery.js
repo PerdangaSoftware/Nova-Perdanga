@@ -1,7 +1,7 @@
 import state, { emit, on, defaultSettings } from './state.js';
 import { storage, idb } from './storage.js';
 import { createZip, parseZip, generateThumbnail, base64ToBlob } from './utils.js';
-import { loadBackground, preCalculateNextBackground } from './background.js';
+import { loadBackground } from './background.js';
 import { sanitizeSettings, sanitizeHttpUrl, sanitizeDataImageUrl, sanitizeTimerSettings, sanitizeTimerState } from './sanitize.js';
 
 export async function renderGallery() {

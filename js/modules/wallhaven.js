@@ -18,7 +18,7 @@ export function resetWallhavenSession() {
     isFetchingWallhaven = false;
     state.currentWhOffset = 0;
     localStorage.removeItem('nova_wh_preview');
-    localStorage.setItem('nova_wh_pool', '[]');
+    localStorage.setItem('nova_wh_pool', JSON.stringify({ v: 1, items: [] }));
     localStorage.setItem('nova_wh_preview_offset', '0');
     localStorage.setItem('nova_wh_api_page', '1');
     localStorage.setItem('nova_wh_total', '0');
@@ -27,18 +27,21 @@ export function resetWallhavenSession() {
 
 export function getWallhavenPool() {
     try {
-        const pool = JSON.parse(localStorage.getItem('nova_wh_pool') || '[]');
-        if (Array.isArray(pool)) return pool;
+        const raw = localStorage.getItem('nova_wh_pool');
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed; // legacy
+        if (parsed && typeof parsed === 'object' && parsed.v === 1 && Array.isArray(parsed.items)) return parsed.items;
         return [];
-    } catch (e) {
+    } catch (_e) {
         return [];
     }
 }
 
 export function saveWallhavenPool(pool) {
     try {
-        localStorage.setItem('nova_wh_pool', JSON.stringify(pool));
-    } catch (e) {}
+        localStorage.setItem('nova_wh_pool', JSON.stringify({ v: 1, items: Array.isArray(pool) ? pool : [] }));
+    } catch (_e) {}
 }
 
 export function buildWallhavenUrl(page = 1) {
@@ -166,7 +169,7 @@ export async function doFetchWallhaven(requestedPage = null) {
     if (requestedPage === 1) {
         state.currentWhOffset = 0;
         localStorage.setItem('nova_wh_preview_offset', '0');
-        localStorage.setItem('nova_wh_pool', '[]');
+        localStorage.setItem('nova_wh_pool', JSON.stringify({ v: 1, items: [] }));
         localStorage.setItem('nova_wh_api_page', '1');
     }
     const curApiPage = parseInt(localStorage.getItem('nova_wh_api_page') || '1');
@@ -289,7 +292,7 @@ export async function saveCurrentWallhaven() {
                     positionY: 50 
                 };
                 await idb.set(newImg.id, blob);
-            } catch(err) {
+            } catch (_err) {
                 newImg = { 
                     id: 'wallhaven_' + Date.now(), 
                     url: currentBg, 
@@ -314,7 +317,7 @@ export async function saveCurrentWallhaven() {
             showToast("Already in Local files");
             return false;
         }
-    } catch(e) {
+    } catch (_e) {
         if (btn) { 
             btn.textContent = "Error!"; 
             btn.style.color = "#f87171"; 

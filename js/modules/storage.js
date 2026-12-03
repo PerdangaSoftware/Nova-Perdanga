@@ -1,6 +1,6 @@
 import state, { defaultSettings } from './state.js';
 import { sanitizeSettings } from './sanitize.js';
-import { migrateSettings, SETTINGS_SCHEMA_VERSION, SNAPSHOT_SCHEMA_VERSION, migrateLocalCaches } from './migrations.js';
+import { migrateSettings, SNAPSHOT_SCHEMA_VERSION, migrateLocalCaches } from './migrations.js';
 
 export { defaultSettings };
 

@@ -33,12 +33,21 @@
         const data = await chrome.storage.local.get(['nova_timer_settings', 'nova_timer_state']);
 
         const ts = data.nova_timer_settings || {};
+        let tsVer = Number(ts.schemaVersion);
+        if (!Number.isFinite(tsVer) || tsVer < 1) tsVer = 0;
         settings.timerEnabled = ts.timerEnabled !== undefined ? ts.timerEnabled : true;
         settings.timerDuration = ts.timerDuration !== undefined ? ts.timerDuration : 600;
         settings.timerSoundEnabled = ts.timerSoundEnabled !== undefined ? ts.timerSoundEnabled : true;
         settings.timerSoundVolume = ts.timerSoundVolume !== undefined ? ts.timerSoundVolume : 60;
+        settings.schemaVersion = 1;
+        if (tsVer < 1) {
+            // persist migrated shape once
+            try { await chrome.storage.local.set({ nova_timer_settings: { ...settings } }); } catch (e) {}
+        }
 
         const s = data.nova_timer_state || {};
+        let sVer = Number(s.schemaVersion);
+        if (!Number.isFinite(sVer) || sVer < 1) sVer = 0;
         state.isRunning = s.isRunning || false;
         state.endTime = s.endTime || null;
         state.remaining = s.remaining !== undefined ? s.remaining : settings.timerDuration;
@@ -48,6 +57,10 @@
         state.widgetPos = s.widgetPos || { x: 20, y: 20 };
         state.lastCompletedTime = s.lastCompletedTime || 0;
         state.isAlarmPlaying = s.isAlarmPlaying || false;
+        state.schemaVersion = 1;
+        if (sVer < 1) {
+            try { await chrome.storage.local.set({ nova_timer_state: { ...state } }); } catch (e) {}
+        }
     }
 
     async function saveState() {

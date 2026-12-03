@@ -1,5 +1,4 @@
 import state from './state.js';
-import { storage, saveSnapshot } from './storage.js';
 import { showToast, handleFocusTrap } from './utils.js';
 import { loadBackground, switchToNextWallpaper, switchToPrevWallpaper } from './background.js';
 import { saveCurrentWallhaven } from './wallhaven.js';

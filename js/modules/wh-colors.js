@@ -3,7 +3,9 @@ export function readWhColorMap(ls = globalThis.localStorage) {
         const raw = JSON.parse(ls.getItem('nova_wh_colors') || '{}');
         if (raw && raw.v === 1 && raw.entries && typeof raw.entries === 'object') return raw.entries;
         if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
-    } catch {}
+    } catch (err) {
+        console.warn('Nova: failed to read wh color map', err);
+    }
     return {};
 }
 

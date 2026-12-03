@@ -1,7 +1,7 @@
 import state, { emit, on } from './state.js';
 import { storage, saveSnapshot } from './storage.js';
 import { isSameWallpaper, getCurrentScreenWallpaperUrl, loadBackground, switchToNextWallpaper, switchToPrevWallpaper, preCalculateNextBackground } from './background.js';
-import { getWallhavenPool, fetchWallhavenBatch, resetWallhavenSession, doFetchWallhaven, saveCurrentWallhaven } from './wallhaven.js';
+import { getWallhavenPool, resetWallhavenSession, doFetchWallhaven, saveCurrentWallhaven } from './wallhaven.js';
 import { renderGallery, downloadAllWallpapersZip } from './gallery.js';
 import { updatePrevButtonState, updatePreviewHighlight, jumpToActiveWallpaper, updateActiveWallpaperCard, hydrateDrawerHeader, downloadCurrentWallhaven } from './drawer-card.js';
 import { syncLocalPreviewWithCurrentBackground, renderLocalPreviews } from './drawer-local.js';

@@ -36,6 +36,8 @@ test('migrateLocalCaches wraps legacy caches and is idempotent', () => {
     ['nova_wh_tags_cache', JSON.stringify({ '1': ['a'] })],
     ['nova_weather_cache', JSON.stringify({ temp: '1C' })],
     ['nova_active_wh_meta', JSON.stringify({ path: 'https://x', thumb: 'https://t' })],
+    ['nova_wh_pool', JSON.stringify([{ id: '1', path: 'https://p' }])],
+    ['nova_shortcut_cache_v4', JSON.stringify({ tiles: {}, domainIcons: {} })],
   ]);
   const ls = {
     getItem: (k) => store.has(k) ? store.get(k) : null,
@@ -47,6 +49,8 @@ test('migrateLocalCaches wraps legacy caches and is idempotent', () => {
   assert.deepEqual(JSON.parse(store.get('nova_wh_tags_cache')), { v: 1, entries: { '1': ['a'] } });
   assert.equal(JSON.parse(store.get('nova_weather_cache')).cacheVersion, 1);
   assert.equal(JSON.parse(store.get('nova_active_wh_meta')).v, 1);
+  assert.deepEqual(JSON.parse(store.get('nova_wh_pool')), { v: 1, items: [{ id: '1', path: 'https://p' }] });
+  assert.equal(JSON.parse(store.get('nova_shortcut_cache_v4')).v, 1);
   const before = new Map(store);
   migrateLocalCaches(ls);
   assert.deepEqual(Array.from(store.entries()), Array.from(before.entries()));
