@@ -730,6 +730,12 @@
                 <button type="button" class="wc-provider-badge" id="wc-provider-badge" title="Click to switch weather source">Open-Meteo</button>
             </div>
             <div class="wc-header-actions">
+                <button type="button" id="wc-refresh-btn" class="wc-icon-btn" title="Refresh forecast" aria-label="Refresh forecast">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                    </svg>
+                </button>
                 <a id="wc-external-link" href="#" target="_blank" rel="noopener noreferrer" class="wc-icon-btn" title="Open forecast in new tab">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
@@ -763,9 +769,7 @@
                 </div>
             </div>
         </div>
-        <div class="wc-section-label">Hourly (24h)</div>
-        <div class="wc-hourly-scroll" id="wc-hourly-list"></div>
-        <div class="wc-section-label">5-Day Forecast</div>
+        <div class="wc-section-label" id="wc-daily-label">7-Day Forecast</div>
         <div class="wc-daily-list" id="wc-daily-list"></div>
     </div>
 

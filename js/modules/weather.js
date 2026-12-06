@@ -425,6 +425,12 @@ export async function fetchOpenMeteoWeather(city, lat, lon, isFahrenheit, timeou
     };
 }
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function formatShortDate(date) {
+    if (!(date instanceof Date) || isNaN(date)) return '';
+    return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}`;
+}
+
 export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeoutMs = 3500) {
     let resolvedLat = lat;
     let resolvedLon = lon;
@@ -449,7 +455,7 @@ export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeo
 
     const tempUnit = isFahrenheit ? '&temperature_unit=fahrenheit' : '';
     const windUnit = isFahrenheit ? '&windspeed_unit=mph' : '&windspeed_unit=ms';
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${resolvedLat}&longitude=${resolvedLon}&current_weather=true&hourly=temperature_2m,relativehumidity_2m,weathercode,windspeed_10m&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6${tempUnit}${windUnit}`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${resolvedLat}&longitude=${resolvedLon}&current_weather=true&hourly=temperature_2m,relativehumidity_2m,weathercode,windspeed_10m&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7${tempUnit}${windUnit}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
     const data = await res.json();
@@ -492,12 +498,13 @@ export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeo
     const dailyCodes = data.daily?.weathercode || [];
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-    for (let i = 0; i < Math.min(5, dailyTimes.length); i++) {
+    for (let i = 0; i < Math.min(7, dailyTimes.length); i++) {
         const dDate = new Date(`${dailyTimes[i]}T12:00:00`);
         const dayLabel = i === 0 ? 'Today' : dayNames[dDate.getDay()];
         const dCond = parseWeatherCondition(dailyCodes[i], 'openmeteo', true);
         dailyList.push({
             day: dayLabel,
+            date: formatShortDate(dDate),
             icon: dCond.icon,
             desc: dCond.desc,
             minTemp: formatTemperature(dailyMin[i], isFahrenheit),
@@ -622,12 +629,13 @@ export async function fetchMetNorwayDetailed(city, lat, lon, isFahrenheit, timeo
     const dailyList = [];
     let dayIndex = 0;
     for (const [dayKey, entry] of daysMap.entries()) {
-        if (dayIndex >= 5) break;
+        if (dayIndex >= 7) break;
         const dDate = new Date(`${dayKey}T12:00:00`);
         const dayLabel = dayIndex === 0 ? 'Today' : dayNames[dDate.getDay()];
         const dCond = parseMetNorwaySymbol(entry.sym);
         dailyList.push({
             day: dayLabel,
+            date: formatShortDate(dDate),
             icon: dCond.icon,
             desc: dCond.desc,
             minTemp: formatTemperature(entry.min, isFahrenheit),
@@ -725,6 +733,7 @@ export async function fetchWttrDetailed(city, lat, lon, isFahrenheit, timeoutMs 
         const maxVal = isFahrenheit ? day.maxtempF : day.maxtempC;
         dailyList.push({
             day: dayLabel,
+            date: formatShortDate(dDate),
             icon: dCond.icon,
             desc: dCond.desc,
             minTemp: formatTemperature(minVal, isFahrenheit),
@@ -824,7 +833,7 @@ export async function fetch7TimerDetailed(city, lat, lon, isFahrenheit, timeoutM
         try {
             const lightData = await lightRes.json();
             const lightSeries = lightData.dataseries || [];
-            for (let i = 0; i < Math.min(5, lightSeries.length); i++) {
+            for (let i = 0; i < Math.min(7, lightSeries.length); i++) {
                 const day = lightSeries[i];
                 const dStr = String(day.date || '');
                 const formattedDate = dStr.length === 8 ? `${dStr.slice(0, 4)}-${dStr.slice(4, 6)}-${dStr.slice(6, 8)}` : '';
@@ -839,6 +848,7 @@ export async function fetch7TimerDetailed(city, lat, lon, isFahrenheit, timeoutM
                 }
                 dailyList.push({
                     day: dayLabel,
+                    date: formatShortDate(dDate),
                     icon: dCond.icon,
                     desc: dCond.desc,
                     minTemp: formatTemperature(minVal, isFahrenheit),
@@ -922,11 +932,20 @@ export function renderWeatherCard(data, serviceUrl) {
     const windEl = document.getElementById('wc-wind');
     const humEl = document.getElementById('wc-humidity');
     const rangeEl = document.getElementById('wc-range');
-    const hourlyListEl = document.getElementById('wc-hourly-list');
+    const dailyLabelEl = document.getElementById('wc-daily-label');
     const dailyListEl = document.getElementById('wc-daily-list');
 
     if (cityEl) cityEl.textContent = data.city || 'Local';
-    if (badgeEl) badgeEl.textContent = data.provider || 'Forecast';
+    if (badgeEl) {
+        badgeEl.textContent = data.provider || 'Forecast';
+        const nameToKey = {
+            'Open-Meteo': 'openmeteo',
+            'MET Norway': 'metno',
+            '7Timer!': '7timer',
+            'wttr.in': 'wttr'
+        };
+        badgeEl.dataset.providerKey = nameToKey[data.provider] || '';
+    }
     if (extLink && serviceUrl) extLink.href = serviceUrl;
 
     if (data.current) {
@@ -938,17 +957,10 @@ export function renderWeatherCard(data, serviceUrl) {
         if (rangeEl) rangeEl.textContent = `${data.current.minTemp} / ${data.current.maxTemp}`;
     }
 
-    if (hourlyListEl && Array.isArray(data.hourly)) {
-        hourlyListEl.innerHTML = data.hourly.map(item => `
-            <div class="wc-hourly-item">
-                <span class="wc-hourly-time">${item.time}</span>
-                <span class="wc-hourly-icon">${item.icon}</span>
-                <span class="wc-hourly-temp">${item.temp}</span>
-            </div>
-        `).join('');
-    }
-
     if (dailyListEl && Array.isArray(data.daily)) {
+        if (dailyLabelEl && data.daily.length > 0) {
+            dailyLabelEl.textContent = `${data.daily.length}-Day Forecast`;
+        }
         const numericMins = data.daily.map(d => d.minVal).filter(v => typeof v === 'number' && !isNaN(v));
         const numericMaxs = data.daily.map(d => d.maxVal).filter(v => typeof v === 'number' && !isNaN(v));
         const hasRange = numericMins.length > 0 && numericMaxs.length > 0;
@@ -956,16 +968,20 @@ export function renderWeatherCard(data, serviceUrl) {
         const globalMax = hasRange ? Math.max(...numericMaxs) : 100;
         const span = Math.max(1, globalMax - globalMin);
 
-        dailyListEl.innerHTML = data.daily.map(item => {
+        dailyListEl.innerHTML = data.daily.map((item, idx) => {
             let leftPct = 0;
             let widthPct = 100;
             if (hasRange && typeof item.minVal === 'number' && typeof item.maxVal === 'number') {
                 leftPct = Math.max(0, Math.min(88, ((item.minVal - globalMin) / span) * 100));
                 widthPct = Math.max(12, Math.min(100 - leftPct, ((item.maxVal - item.minVal) / span) * 100));
             }
+            const todayClass = idx === 0 ? ' wc-daily-item--today' : '';
             return `
-                <div class="wc-daily-item">
-                    <span class="wc-daily-name">${item.day}</span>
+                <div class="wc-daily-item${todayClass}">
+                    <div class="wc-daily-day">
+                        <span class="wc-daily-name">${item.day}</span>
+                        ${item.date ? `<span class="wc-daily-date">${item.date}</span>` : ''}
+                    </div>
                     <span class="wc-daily-icon">${item.icon}</span>
                     <span class="wc-daily-desc">${item.desc}</span>
                     <div class="wc-daily-range">
@@ -996,9 +1012,10 @@ export function closeWeatherCard() {
     }
 }
 
-export async function openWeatherCard() {
+export async function openWeatherCard(force = false) {
     const card = document.getElementById('weather-card');
     const backdrop = document.getElementById('weather-backdrop');
+    const refreshBtn = document.getElementById('wc-refresh-btn');
     if (!card) return;
 
     if (backdrop) backdrop.classList.remove('hide');
@@ -1010,24 +1027,27 @@ export async function openWeatherCard() {
     const cityQuery = settings.weatherCity.trim();
     const provider = settings.weatherProvider || 'auto';
 
-    const cacheRaw = localStorage.getItem('nova_detailed_weather_cache_v2');
-    if (cacheRaw) {
-        try {
-            const cached = JSON.parse(cacheRaw);
-            const isFresh = cached.timestamp && (Date.now() - cached.timestamp < 15 * 60 * 1000);
-            const sameCity = (cached.cityQuery || '') === cityQuery;
-            const sameUnit = cached.unit === settings.weatherUnit;
-            const sameProvider = (cached.provider || 'auto') === provider;
-            if (isFresh && sameCity && sameUnit && sameProvider && cached.data) {
-                const serviceUrl = getForecastUrl(cached.data.provider || provider, cached.data.city, cached.data.lat, cached.data.lon);
-                renderWeatherCard(cached.data, serviceUrl);
-                return;
-            }
-        } catch {}
+    if (!force) {
+        const cacheRaw = localStorage.getItem('nova_detailed_weather_cache_v4');
+        if (cacheRaw) {
+            try {
+                const cached = JSON.parse(cacheRaw);
+                const isFresh = cached.timestamp && (Date.now() - cached.timestamp < 15 * 60 * 1000);
+                const sameCity = (cached.cityQuery || '') === cityQuery;
+                const sameUnit = cached.unit === settings.weatherUnit;
+                const sameProvider = (cached.provider || 'auto') === provider;
+                if (isFresh && sameCity && sameUnit && sameProvider && cached.data) {
+                    const serviceUrl = getForecastUrl(cached.data.provider || provider, cached.data.city, cached.data.lat, cached.data.lon);
+                    renderWeatherCard(cached.data, serviceUrl);
+                    return;
+                }
+            } catch {}
+        }
     }
 
     if (isCardLoading) return;
     isCardLoading = true;
+    if (refreshBtn) refreshBtn.classList.add('is-spinning');
 
     let knownLat = null;
     let knownLon = null;
@@ -1046,7 +1066,7 @@ export async function openWeatherCard() {
         const serviceUrl = getForecastUrl(data.provider || provider, data.city, data.lat, data.lon);
         renderWeatherCard(data, serviceUrl);
 
-        localStorage.setItem('nova_detailed_weather_cache_v2', JSON.stringify({
+        localStorage.setItem('nova_detailed_weather_cache_v4', JSON.stringify({
             data,
             timestamp: Date.now(),
             cityQuery,
@@ -1058,6 +1078,7 @@ export async function openWeatherCard() {
         if (descEl) descEl.textContent = 'Forecast unavailable';
     } finally {
         isCardLoading = false;
+        if (refreshBtn) refreshBtn.classList.remove('is-spinning');
     }
 }
 
@@ -1079,7 +1100,7 @@ export function initWeatherEvents() {
     const card = document.getElementById('weather-card');
     const backdrop = document.getElementById('weather-backdrop');
     const closeBtn = document.getElementById('wc-close-btn');
-    const hourlyList = document.getElementById('wc-hourly-list');
+    const refreshBtn = document.getElementById('wc-refresh-btn');
     const providerBadge = document.getElementById('wc-provider-badge');
 
     if (domWeather) {
@@ -1090,16 +1111,28 @@ export function initWeatherEvents() {
     }
 
     if (providerBadge) {
-        const providerCycle = ['auto', 'openmeteo', 'metno', '7timer', 'wttr'];
+        const providerCycle = ['openmeteo', 'metno', '7timer', 'wttr'];
         providerBadge.addEventListener('click', (e) => {
             e.stopPropagation();
-            const current = state.settings.weatherProvider || 'auto';
+            const settingProvider = state.settings.weatherProvider || 'auto';
+            const current = settingProvider === 'auto'
+                ? (providerBadge.dataset.providerKey || 'openmeteo')
+                : settingProvider;
             const idx = providerCycle.indexOf(current);
             const nextProvider = providerCycle[(idx + 1) % providerCycle.length];
             emit('weather:setProvider', nextProvider);
-            localStorage.removeItem('nova_detailed_weather_cache_v2');
+            localStorage.removeItem('nova_detailed_weather_cache_v4');
             providerBadge.textContent = '...';
-            openWeatherCard();
+            openWeatherCard(true);
+        });
+    }
+
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            localStorage.removeItem('nova_detailed_weather_cache_v4');
+            openWeatherCard(true);
+            updateWeather(true);
         });
     }
 
@@ -1114,15 +1147,6 @@ export function initWeatherEvents() {
         backdrop.addEventListener('click', () => {
             closeWeatherCard();
         });
-    }
-
-    if (hourlyList) {
-        hourlyList.addEventListener('wheel', (e) => {
-            if (e.deltaY !== 0) {
-                e.preventDefault();
-                hourlyList.scrollLeft += e.deltaY;
-            }
-        }, { passive: false });
     }
 
     document.addEventListener('click', (e) => {
