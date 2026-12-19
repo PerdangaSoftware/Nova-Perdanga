@@ -7,18 +7,6 @@ let draggedIndex = null;
 let isDragging = false;
 let dragEndTimeout = null;
 
-let iconCache = {};
-try {
-    const rawCache = localStorage.getItem('nova_shortcut_cache_v4');
-    if (rawCache) iconCache = JSON.parse(rawCache);
-} catch {}
-
-function saveIconCache() {
-    try {
-        localStorage.setItem('nova_shortcut_cache_v4', JSON.stringify(iconCache));
-    } catch {}
-}
-
 const PRESET_SVGS = {
     web: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" class="shortcut-fallback-icon"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.6" opacity="0.9"></circle><ellipse cx="12" cy="12" rx="4.5" ry="9.5" stroke="currentColor" stroke-width="1.4" opacity="0.75"></ellipse><path d="M2.5 12h19" stroke="currentColor" stroke-width="1.6" opacity="0.9"></path><path d="M4.5 7h15" stroke="currentColor" stroke-width="1.2" opacity="0.6"></path><path d="M4.5 17h15" stroke="currentColor" stroke-width="1.2" opacity="0.6"></path></svg>',
     film: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shortcut-fallback-icon"><rect x="2" y="2" width="20" height="20" rx="3"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>',
@@ -33,32 +21,43 @@ export function getPresetSvg(name) {
     return PRESET_SVGS[name] || PRESET_SVGS.web;
 }
 
-export function createFallbackIcon() {
+export function createFallbackIcon(name = 'web') {
     const wrapper = document.createElement('div');
-    wrapper.innerHTML = PRESET_SVGS.web;
+    wrapper.innerHTML = getPresetSvg(name);
     return wrapper.firstElementChild;
 }
 
 export function getFaviconUrl(url) {
     try {
-        let domain = url.trim();
-        if (!domain.startsWith('http://') && !domain.startsWith('https://')) {
-            domain = 'https://' + domain;
+        const formatted = formatUrl(url);
+        if (!formatted) return '';
+        if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
+            const favUrl = new URL(chrome.runtime.getURL('/_favicon/'));
+            favUrl.searchParams.set('pageUrl', formatted);
+            favUrl.searchParams.set('size', '64');
+            return favUrl.toString();
         }
-        const parsed = new URL(domain);
-        return `https://icons.duckduckgo.com/ip3/${encodeURIComponent(parsed.hostname)}.ico`;
+        return '';
     } catch {
         return '';
     }
 }
 
 export function formatUrl(raw) {
-    let u = raw.trim();
+    let u = String(raw || '').trim();
     if (!u) return '';
-    if (!u.startsWith('http://') && !u.startsWith('https://')) {
+    if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(u)) {
         u = 'https://' + u;
     }
-    return u;
+    try {
+        const parsed = new URL(u);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            return '';
+        }
+        return u;
+    } catch {
+        return '';
+    }
 }
 
 export function suggestTitleFromUrl(raw) {
@@ -76,11 +75,6 @@ export function suggestTitleFromUrl(raw) {
 
 export async function deleteShortcut(id) {
     const list = state.settings.shortcuts || [];
-    const item = list.find(s => s.id === id);
-    if (item && iconCache[item.url]) {
-        delete iconCache[item.url];
-        saveIconCache();
-    }
     state.settings.shortcuts = list.filter(item => item.id !== id);
     await storage.setSettings(state.settings);
     renderShortcuts();
@@ -92,11 +86,6 @@ export async function updateShortcut(id, title, url, customIcon = undefined) {
     if (!item) return false;
     const finalUrl = formatUrl(url);
     if (!finalUrl) return false;
-    if (item.url !== finalUrl && iconCache[item.url]) {
-        delete iconCache[item.url];
-    }
-    delete iconCache[finalUrl];
-    saveIconCache();
     item.url = finalUrl;
     item.title = title.trim() || suggestTitleFromUrl(finalUrl) || 'Site';
     if (customIcon !== undefined) {
@@ -146,48 +135,55 @@ function updateDialogPreview(rawUrl) {
     if (!previewCircle || !imgPreview) return;
 
     if (fallbackPreview) fallbackPreview.style.display = 'none';
+    const existingSvg = previewCircle.querySelector('.shortcut-fallback-icon');
+    if (existingSvg) existingSvg.remove();
 
     if (currentEditingCustomIcon) {
+        imgPreview.onload = null;
+        imgPreview.onerror = null;
         if (currentEditingCustomIcon.startsWith('preset:')) {
-            imgPreview.src = '';
+            imgPreview.removeAttribute('src');
             imgPreview.classList.add('hidden');
             const pKey = currentEditingCustomIcon.slice(7);
-            previewCircle.innerHTML = getPresetSvg(pKey);
+            previewCircle.appendChild(createFallbackIcon(pKey));
             return;
         }
         imgPreview.src = currentEditingCustomIcon;
         imgPreview.classList.remove('hidden');
-        const oldSvg = previewCircle.querySelector('.shortcut-fallback-icon');
-        if (oldSvg) oldSvg.remove();
         return;
     }
 
     const trimmed = (rawUrl || '').trim();
     if (!trimmed) {
-        imgPreview.src = '';
+        imgPreview.onload = null;
+        imgPreview.onerror = null;
+        imgPreview.removeAttribute('src');
         imgPreview.classList.add('hidden');
-        let oldSvg = previewCircle.querySelector('.shortcut-fallback-icon');
-        if (!oldSvg) previewCircle.appendChild(createFallbackIcon());
+        previewCircle.appendChild(createFallbackIcon());
         return;
     }
 
     const favUrl = getFaviconUrl(trimmed);
     if (favUrl) {
-        imgPreview.src = favUrl;
         imgPreview.onload = () => {
+            if (currentEditingCustomIcon) return;
             imgPreview.classList.remove('hidden');
             const oldSvg = previewCircle.querySelector('.shortcut-fallback-icon');
             if (oldSvg) oldSvg.remove();
         };
         imgPreview.onerror = () => {
+            if (currentEditingCustomIcon) return;
             imgPreview.classList.add('hidden');
-            let oldSvg = previewCircle.querySelector('.shortcut-fallback-icon');
+            const oldSvg = previewCircle.querySelector('.shortcut-fallback-icon');
             if (!oldSvg) previewCircle.appendChild(createFallbackIcon());
         };
+        imgPreview.src = favUrl;
     } else {
+        imgPreview.onload = null;
+        imgPreview.onerror = null;
+        imgPreview.removeAttribute('src');
         imgPreview.classList.add('hidden');
-        let oldSvg = previewCircle.querySelector('.shortcut-fallback-icon');
-        if (!oldSvg) previewCircle.appendChild(createFallbackIcon());
+        previewCircle.appendChild(createFallbackIcon());
     }
 }
 
@@ -262,41 +258,26 @@ function createShortcutCircle(item) {
             circle.appendChild(img);
         }
     } else {
-        const cachedStatus = iconCache[item.url];
-        if (cachedStatus === 'fallback') {
-            circle.appendChild(createFallbackIcon());
-        } else {
+        const faviconUrl = getFaviconUrl(item.url);
+        if (faviconUrl) {
             const favicon = document.createElement('img');
             favicon.className = 'shortcut-favicon';
             favicon.alt = item.title;
             favicon.loading = 'eager';
-
-            const faviconUrl = getFaviconUrl(item.url);
-            if (faviconUrl) {
-                favicon.src = faviconUrl;
-                favicon.onload = () => {
-                    if (favicon.naturalWidth <= 16 && favicon.naturalHeight <= 16) {
-                        favicon.remove();
-                        circle.replaceChildren(createFallbackIcon());
-                        iconCache[item.url] = 'fallback';
-                        saveIconCache();
-                        return;
-                    }
-                    if (iconCache[item.url] !== 'ok') {
-                        iconCache[item.url] = 'ok';
-                        saveIconCache();
-                    }
-                };
-                favicon.onerror = () => {
+            favicon.src = faviconUrl;
+            favicon.onload = () => {
+                if (favicon.naturalWidth === 0) {
                     favicon.remove();
                     circle.replaceChildren(createFallbackIcon());
-                    iconCache[item.url] = 'fallback';
-                    saveIconCache();
-                };
-                circle.appendChild(favicon);
-            } else {
-                circle.appendChild(createFallbackIcon());
-            }
+                }
+            };
+            favicon.onerror = () => {
+                favicon.remove();
+                circle.replaceChildren(createFallbackIcon());
+            };
+            circle.appendChild(favicon);
+        } else {
+            circle.appendChild(createFallbackIcon());
         }
     }
     return circle;
@@ -439,10 +420,12 @@ export function renderShortcuts() {
     const shortcuts = Array.isArray(state.settings.shortcuts) ? state.settings.shortcuts : [];
 
     shortcuts.slice(0, 8).forEach((item, index) => {
+        const safeUrl = formatUrl(item.url);
+        if (!safeUrl) return;
         const itemEl = document.createElement('a');
         itemEl.className = 'shortcut-item';
-        itemEl.href = item.url;
-        itemEl.title = `${item.title} (${item.url})`;
+        itemEl.href = safeUrl;
+        itemEl.title = `${item.title} (${safeUrl})`;
         itemEl.dataset.id = item.id;
 
         const circle = createShortcutCircle(item);
@@ -519,13 +502,19 @@ export function initShortcuts() {
                 reader.onload = () => {
                     const img = new Image();
                     img.onload = () => {
+                        const size = 96;
                         const canvas = document.createElement('canvas');
-                        canvas.width = 96;
-                        canvas.height = 96;
+                        canvas.width = size;
+                        canvas.height = size;
                         const ctx = canvas.getContext('2d');
                         ctx.imageSmoothingEnabled = true;
                         ctx.imageSmoothingQuality = 'high';
-                        ctx.drawImage(img, 0, 0, 96, 96);
+                        const imgW = img.naturalWidth || img.width;
+                        const imgH = img.naturalHeight || img.height;
+                        const srcSize = Math.min(imgW, imgH);
+                        const sx = (imgW - srcSize) / 2;
+                        const sy = (imgH - srcSize) / 2;
+                        ctx.drawImage(img, sx, sy, srcSize, srcSize, 0, 0, size, size);
                         currentEditingCustomIcon = canvas.toDataURL('image/png');
                         updatePresetButtonsState();
                         updateDialogPreview(inputUrl?.value || '');
@@ -533,6 +522,7 @@ export function initShortcuts() {
                     img.src = reader.result;
                 };
                 reader.readAsDataURL(file);
+                inputFile.value = '';
             }
         });
     }

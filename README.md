@@ -101,14 +101,16 @@
 
 ### Wallpaper Engine
 - **Wallhaven Integration**: Automatically stream wallpapers by tags, collections, or color palette. Press **S** or click **★ Save** to store in local storage.
-- **Wallhaven Hub Drawer**: Browse wallpapers with live pagination, quick filters (**Latest**, **Hot**, **Toplist**, **Random**), and instant thumbnail preview.
+- **Wallhaven Hub Drawer**: Browse wallpapers with live pagination, quick filters (**Latest**, **Hot**, **Toplist**, **Random**), ratio/resolution/color filters, clickable wallpaper tags, and instant thumbnail preview.
 - **Local Storage Gallery**: Upload your personal wallpapers directly into browser-native IndexedDB.
 - **One-Click Batch Download (.zip)**: Export your entire wallpaper collection into a neat `.zip` archive with a single click.
 - **Custom Framing**: Adjust vertical alignment per wallpaper for optimal positioning.
 
-### Search
+### Search & Shortcuts
+- **Search Engines**: Google, DuckDuckGo, Brave, Startpage, and Qwant.
 - **Search Autocomplete**: Real-time suggestions.
 - **Dynamic Color Matching**: Automatically extracts the dominant background color to tint the search bar.
+- **Quick Access Shortcuts**: Optional shortcut bar positioned above or below the search bar (Small / Medium / Large), drag-and-drop reordering, local browser favicons, preset icons, and custom icon uploads.
 - **Search Bangs**: Jump directly to popular services by prefixing queries:
   - `!y <query>` → YouTube
   - `!wiki <query>` → Wikipedia (supports multilingual & Cyrillic queries)
@@ -122,32 +124,34 @@
 | Key | Action |
 | :--- | :--- |
 | `/` or `Space` | Focus search |
-| `G` | Toggle Wallhaven drawer |
+| `W` | Toggle Wallpaper Hub drawer |
 | `O` or `,` | Toggle settings |
 | `N` or `→` | Next wallpaper |
 | `P` or `←` | Previous wallpaper |
 | `M` | Switch mode (Wallhaven ⟷ Local) |
 | `S` | Save to local |
 | `H` / `Z`  | Zen Mode (hide UI) |
+| `?` | Keyboard shortcuts help |
 | `Esc` | Close / Exit |
 
 ### Timer Widget
-- Draggable, collapsible floating timer with circular progress and chime alarms.
+- Draggable, collapsible floating timer with circular progress, chime alarms, and cross-tab sync.
 
 ### Weather & Clock
-- Accurate weather (temperature, weather status, weather icons).
+- Multi-provider weather with automatic fallback (**Open-Meteo**, **MET Norway**, **7Timer!**, **wttr.in**) and an interactive 7-day forecast card (wind, humidity, daily temperature range).
 - Fully customizable clock (12h/24h, optional seconds), date format, and dynamic greetings.
 
 ### Customization
-- **15 Curated Fonts**: Outfit *(default)*, Inter, Plus Jakarta Sans, Montserrat, Manrope, Onest, Unbounded, Space Grotesk, Comfortaa, Roboto Flex, Playfair Display, Cormorant Garamond, Cinzel, JetBrains Mono, and Roboto Mono.
+- **15 Curated Fonts + System UI (Offline)**: Outfit *(default)*, System UI (Offline), Inter, Plus Jakarta Sans, Montserrat, Manrope, Onest, Unbounded, Space Grotesk, Comfortaa, Roboto Flex, Playfair Display, Cormorant Garamond, Cinzel, JetBrains Mono, and Roboto Mono — loaded dynamically on demand.
 - **Visual Controls**: Background blur, search bar blur, opacity, brightness, transition speed, and typography sizing.
 - **Live Value Badges**: Real-time numerical feedback for all sliders.
 
 ### Safe Configuration Backup & Restore
 - **Binary ZIP Export**: Back up your settings, timers, and high-resolution wallpapers into `novaperdanga_backup.zip`.
-- **Universal Importer**: Effortlessly restore settings from both new `.zip` backups and legacy `.json` files.
+- **Universal Importer**: Effortlessly restore settings from `.zip` backups (`STORE` and `DEFLATE`) as well as legacy `.json` files with built-in input validation.
 
 ## Privacy
 
 Nova-Perdanga respects your privacy:
 - **No tracking**: All data, settings, and images stay strictly inside your browser.
+- **Local favicons & on-demand fonts**: Shortcut favicons use Chrome's local Favicon API, and fonts load only for the selected family (or completely offline with `System UI`).

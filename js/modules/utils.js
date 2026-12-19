@@ -37,30 +37,40 @@ export function applyPalette(palette) {
     root.style.setProperty('--search-bg-b', amb.b);
 }
 
-try {
-    if (localStorage.getItem('nova_search_auto') !== 'false') {
-        const saved = localStorage.getItem('nova_active_palette');
-        if (saved) applyPalette(JSON.parse(saved));
-    }
-} catch {}
-
-export async function extractPalette(url) {
+export async function extractPalette(url, source = null, shouldApply = true) {
     try {
+        if (!url) return null;
         const cacheRaw = localStorage.getItem('nova_palette_cache');
         const cache = cacheRaw ? JSON.parse(cacheRaw) : {};
         if (cache[url]) {
-            applyPalette(cache[url]);
+            if (shouldApply) {
+                applyPalette(cache[url]);
+                try {
+                    localStorage.setItem('nova_active_palette', JSON.stringify(cache[url]));
+                } catch {}
+            }
             return cache[url];
         }
 
-        let objectUrl = url;
+        const target = source || url;
+        let objectUrl = '';
         let isBlob = false;
-        
-        if (url.startsWith('http')) {
-            const res = await fetch(url);
-            const blob = await res.blob();
-            objectUrl = URL.createObjectURL(blob);
+
+        if (target instanceof Blob) {
+            objectUrl = URL.createObjectURL(target);
             isBlob = true;
+        } else if (typeof target === 'string') {
+            if (target.startsWith('http')) {
+                const res = await fetch(target);
+                if (!res.ok) return null;
+                const blob = await res.blob();
+                objectUrl = URL.createObjectURL(blob);
+                isBlob = true;
+            } else {
+                objectUrl = target;
+            }
+        } else {
+            return null;
         }
 
         return new Promise(resolve => {
@@ -121,10 +131,14 @@ export async function extractPalette(url) {
                     const keys = Object.keys(cache);
                     if (keys.length > 50) delete cache[keys[0]];
                     localStorage.setItem('nova_palette_cache', JSON.stringify(cache));
-                    localStorage.setItem('nova_active_palette', JSON.stringify(result));
+                    if (shouldApply) {
+                        localStorage.setItem('nova_active_palette', JSON.stringify(result));
+                    }
                 } catch {}
 
-                applyPalette(result);
+                if (shouldApply) {
+                    applyPalette(result);
+                }
                 resolve(result);
             };
             img.onerror = () => {
@@ -251,12 +265,31 @@ export function createZip(files) {
     return new Blob([...localHeaders, ...centralEntries, eocd], { type: 'application/zip' });
 }
 
+async function inflateRaw(compressedBytes) {
+    if (typeof DecompressionStream === 'undefined') {
+        throw new Error('DEFLATE decompression is not supported');
+    }
+    const stream = new Blob([compressedBytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    const decompressed = await new Response(stream).arrayBuffer();
+    return new Uint8Array(decompressed);
+}
+
 export async function parseZip(blob) {
     const buffer = await blob.arrayBuffer();
     const view = new DataView(buffer);
     const bytes = new Uint8Array(buffer);
     const textDecoder = new TextDecoder();
     const files = {};
+
+    const extractEntryData = async (method, dataStart, compSize) => {
+        if (dataStart < 0 || compSize < 0 || dataStart + compSize > buffer.byteLength) {
+            throw new Error('Corrupted ZIP entry bounds');
+        }
+        const slice = bytes.subarray(dataStart, dataStart + compSize);
+        if (method === 0) return slice;
+        if (method === 8) return await inflateRaw(slice);
+        throw new Error(`Unsupported ZIP compression method: ${method}`);
+    };
 
     let eocdOffset = -1;
     for (let i = buffer.byteLength - 22; i >= Math.max(0, buffer.byteLength - 65557); i--) {
@@ -273,6 +306,7 @@ export async function parseZip(blob) {
 
         for (let i = 0; i < cdTotal && cur + 46 <= buffer.byteLength; i++) {
             if (view.getUint32(cur, true) !== 0x02014b50) break;
+            const method = view.getUint16(cur + 10, true);
             const compSize = view.getUint32(cur + 20, true);
             const nameLen = view.getUint16(cur + 28, true);
             const extraLen = view.getUint16(cur + 30, true);
@@ -286,7 +320,7 @@ export async function parseZip(blob) {
                 const locNameLen = view.getUint16(localOffset + 26, true);
                 const locExtraLen = view.getUint16(localOffset + 28, true);
                 const dataStart = localOffset + 30 + locNameLen + locExtraLen;
-                files[filename] = bytes.subarray(dataStart, dataStart + compSize);
+                files[filename] = await extractEntryData(method, dataStart, compSize);
             }
 
             cur += 46 + nameLen + extraLen + commLen;
@@ -295,12 +329,13 @@ export async function parseZip(blob) {
         let offset = 0;
         while (offset + 30 <= buffer.byteLength) {
             if (view.getUint32(offset, true) !== 0x04034b50) break;
+            const method = view.getUint16(offset + 8, true);
             const compSize = view.getUint32(offset + 18, true);
             const nameLen = view.getUint16(offset + 26, true);
             const extraLen = view.getUint16(offset + 28, true);
             const filename = textDecoder.decode(bytes.subarray(offset + 30, offset + 30 + nameLen));
             const dataStart = offset + 30 + nameLen + extraLen;
-            files[filename] = bytes.subarray(dataStart, dataStart + compSize);
+            files[filename] = await extractEntryData(method, dataStart, compSize);
             offset = dataStart + compSize;
         }
     }
@@ -308,26 +343,44 @@ export async function parseZip(blob) {
     return files;
 }
 
-export function generateThumbnail(file, maxWidth = 300, quality = 0.6) {
+export function generateThumbnailMeta(file, maxWidth = 300, quality = 0.6) {
     return new Promise(resolve => {
         const img = new Image();
         const objectUrl = URL.createObjectURL(file);
         img.onload = () => {
-            let w = img.width, h = img.height;
-            if (w > maxWidth) { 
-                h = Math.round((maxWidth / w) * h); 
-                w = maxWidth; 
+            try {
+                const origWidth = img.naturalWidth || img.width;
+                const origHeight = img.naturalHeight || img.height;
+                let w = origWidth;
+                let h = origHeight;
+                if (w > maxWidth) {
+                    h = Math.round((maxWidth / w) * h);
+                    w = maxWidth;
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, w);
+                canvas.height = Math.max(1, h);
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                const thumb = canvas.toDataURL('image/jpeg', quality);
+                URL.revokeObjectURL(objectUrl);
+                resolve({ thumb, width: origWidth, height: origHeight });
+            } catch {
+                URL.revokeObjectURL(objectUrl);
+                resolve(null);
             }
-            const canvas = document.createElement('canvas');
-            canvas.width = w; 
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
+        };
+        img.onerror = () => {
             URL.revokeObjectURL(objectUrl);
-            resolve(canvas.toDataURL('image/jpeg', quality));
+            resolve(null);
         };
         img.src = objectUrl;
     });
+}
+
+export async function generateThumbnail(file, maxWidth = 300, quality = 0.6) {
+    const meta = await generateThumbnailMeta(file, maxWidth, quality);
+    return meta ? meta.thumb : null;
 }
 
 export const base64ToBlob = async (base64) => {

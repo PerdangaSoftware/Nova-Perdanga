@@ -4,12 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>New Tab</title>
-    <link rel="stylesheet" href="css/style.css">
-    
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Comfortaa:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@300;400;500&family=Manrope:wght@300;400;500&family=Montserrat:wght@300;400;500&family=Onest:wght@300;400;500&family=Outfit:wght@300;400;500&family=Playfair+Display:wght@400;500&family=Plus+Jakarta+Sans:wght@300;400;500&family=Roboto+Flex:opsz,wght@8..144,300;8..144,400;8..144,500&family=Roboto+Mono:wght@300;400&family=Space+Grotesk:wght@300;400;500&family=Unbounded:wght@300;400;500&display=swap" rel="stylesheet">
-    
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/settings.css">
+    <link rel="stylesheet" href="css/drawer.css">
+    <link rel="stylesheet" href="css/timer.css">
+    <link rel="stylesheet" href="css/shortcuts.css">
     <link rel="icon" href="assets/icons/NovaPerdanga.ico" type="image/x-icon">
     <script src="js/startup.js"></script>
 </head>
@@ -62,10 +61,10 @@
     </main>
 
     <div id="show-settings">
-        <button type="button" id="wh-drawer-quick-btn" class="quick-drawer-btn" aria-label="Toggle wallpaper gallery" title="Browse Wallpapers (W)">
+        <button type="button" id="wh-drawer-quick-btn" class="quick-drawer-btn" aria-label="Toggle wallpaper gallery" aria-expanded="false" title="Browse Wallpapers (W)">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" shape-rendering="geometricPrecision"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-        <button type="button" id="settings-toggle-btn" aria-label="Toggle settings menu">
+        <button type="button" id="settings-toggle-btn" aria-label="Toggle settings menu" aria-expanded="false">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" shape-rendering="geometricPrecision">
                 <path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54A.484.484 0 0 0 13.92 2.4h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.73 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.08.63-.08.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
             </svg>
@@ -78,7 +77,7 @@
                 <img src="assets/icons/NovaPerdanga.png" alt="Nova-Perdanga" class="settings-brand-icon">
                 <div class="settings-brand-text">
                     <span class="settings-brand-name">Nova-Perdanga</span>
-                    <span class="settings-brand-badge">v1.4</span>
+                    <span class="settings-brand-badge" id="v_app_version">v1.4</span>
                 </div>
             </div>
             <button type="button" id="close-settings-btn" class="close-btn panel-close-btn" aria-label="Close settings" title="Close Settings">
@@ -95,9 +94,10 @@
 
         <div class="param">
             <div class="wrapper row-between">
-                <label>Font Family</label>
+                <label for="i_font">Font Family</label>
                 <select id="i_font" class="dark-select">
                     <option value="'Outfit', sans-serif" selected>Outfit</option>
+                    <option value="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">System UI (Offline)</option>
                     <option value="'Inter', sans-serif">Inter</option>
                     <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
                     <option value="'Montserrat', sans-serif">Montserrat</option>
@@ -116,12 +116,12 @@
             </div>
             <hr>
             <div class="wrapper row-between">
-                <label>Text Color</label>
+                <label for="i_text_color">Text Color</label>
                 <input type="color" id="i_text_color" class="color-picker" value="#ffffff">
             </div>
             <hr>
             <div class="wrapper row-between">
-                <label>Search Engine</label>
+                <label for="i_engine">Search Engine</label>
                 <select id="i_engine" class="dark-select">
                     <option value="google">Google</option>
                     <option value="ddg">DuckDuckGo</option>
@@ -133,7 +133,7 @@
             <hr>
             <div class="wrapper row-between range-wrapper">
                 <div class="label-with-val">
-                    <label>Search Bar Width</label>
+                    <label for="i_search_width">Search Bar Width</label>
                     <span class="val-badge" id="v_search_width">500px</span>
                 </div>
                 <input type="range" id="i_search_width" min="300" max="1000" value="500">
@@ -141,7 +141,7 @@
             <hr>
             <div class="wrapper row-between range-wrapper">
                 <div class="label-with-val">
-                    <label>Search Text Size</label>
+                    <label for="i_search_font">Search Text Size</label>
                     <span class="val-badge" id="v_search_font">1.2rem</span>
                 </div>
                 <input type="range" id="i_search_font" min="8" max="24" value="12">
@@ -149,42 +149,42 @@
             <hr>
             <div class="wrapper row-between range-wrapper">
                 <div class="label-with-val">
-                    <label>Search Bar Blur</label>
+                    <label for="i_search_blur">Search Bar Blur</label>
                     <span class="val-badge" id="v_search_blur">10px</span>
                 </div>
                 <input type="range" id="i_search_blur" min="0" max="30" value="10">
             </div>
             <hr>
             <div class="wrapper row-between">
-                <label>Auto-match Search Color</label>
+                <label for="i_search_auto_color">Auto-match Search Color</label>
                 <label class="toggle"><input type="checkbox" id="i_search_auto_color" checked><span class="toggle-slider"></span></label>
             </div>
             <div class="wrapper row-between hidden" id="manual-color-wrapper">
-                <label>Manual Search Color</label>
+                <label for="i_search_bg_color">Manual Search Color</label>
                 <input type="color" id="i_search_bg_color" class="color-picker" value="#ffffff">
             </div>
             <hr>
             <div class="wrapper row-between range-wrapper">
                 <div class="label-with-val">
-                    <label>Search Bar Opacity</label>
+                    <label for="i_search_opacity">Search Bar Opacity</label>
                     <span class="val-badge" id="v_search_opacity">25%</span>
                 </div>
                 <input type="range" id="i_search_opacity" min="0" max="100" value="25">
             </div>
             <hr>
             <div class="wrapper row-between">
-                <label>Shortcuts</label>
+                <label for="i_shortcuts_enable">Shortcuts</label>
                 <label class="toggle"><input type="checkbox" id="i_shortcuts_enable"><span class="toggle-slider"></span></label>
             </div>
             <div class="wrapper row-between mt-10 hidden" id="shortcuts-position-wrapper">
-                <label>Position</label>
+                <label for="i_shortcuts_position">Position</label>
                 <select id="i_shortcuts_position" class="dark-select">
                     <option value="bottom">Below Search</option>
                     <option value="top">Above Search</option>
                 </select>
             </div>
             <div class="wrapper row-between mt-10 hidden" id="shortcuts-size-wrapper">
-                <label>Size</label>
+                <label for="i_shortcuts_size">Size</label>
                 <select id="i_shortcuts_size" class="dark-select">
                     <option value="small">Small</option>
                     <option value="medium" selected>Medium</option>
@@ -196,36 +196,36 @@
         <div class="settings-title"><h2>Time & Date</h2></div>
         <div class="param">
             <div class="wrapper row-between">
-                <label>Enable Time</label>
+                <label for="i_time_enable">Enable Time</label>
                 <label class="toggle"><input type="checkbox" id="i_time_enable" checked><span class="toggle-slider"></span></label>
             </div>
             <hr>
             <div class="wrapper row-between">
-                <label>12-Hour Format</label>
+                <label for="i_time_12h">12-Hour Format</label>
                 <label class="toggle"><input type="checkbox" id="i_time_12h"><span class="toggle-slider"></span></label>
             </div>
             <hr>
             <div class="wrapper row-between">
-                <label>Show seconds</label>
+                <label for="i_time_seconds">Show seconds</label>
                 <label class="toggle"><input type="checkbox" id="i_time_seconds"><span class="toggle-slider"></span></label>
             </div>
             <hr>
             <div class="wrapper row-between range-wrapper">
                 <div class="label-with-val">
-                    <label>Clock Size</label>
+                    <label for="i_clock_size">Clock Size</label>
                     <span class="val-badge" id="v_clock_size">8.0rem</span>
                 </div>
                 <input type="range" id="i_clock_size" min="40" max="150" value="80">
             </div>
             <hr>
             <div class="wrapper row-between">
-                <label>Show date</label>
+                <label for="i_date_enable">Show date</label>
                 <label class="toggle"><input type="checkbox" id="i_date_enable" checked><span class="toggle-slider"></span></label>
             </div>
             <hr>
             <div class="wrapper row-between range-wrapper">
                 <div class="label-with-val">
-                    <label>Date Size</label>
+                    <label for="i_date_size">Date Size</label>
                     <span class="val-badge" id="v_date_size">1.5rem</span>
                 </div>
                 <input type="range" id="i_date_size" min="10" max="30" value="15">
@@ -235,25 +235,25 @@
         <div class="settings-title"><h2>Weather & Greetings</h2></div>
         <div class="param">
             <div class="wrapper row-between">
-                <label>Greetings</label>
+                <label for="i_greetings_enable">Greetings</label>
                 <label class="toggle"><input type="checkbox" id="i_greetings_enable" checked><span class="toggle-slider"></span></label>
             </div>
             <hr>
             <div class="wrapper row-between range-wrapper">
                 <div class="label-with-val">
-                    <label>Greeting Size</label>
+                    <label for="i_greeting_size">Greeting Size</label>
                     <span class="val-badge" id="v_greeting_size">2.5rem</span>
                 </div>
                 <input type="range" id="i_greeting_size" min="15" max="50" value="25">
             </div>
             <hr>
             <div class="wrapper row-between">
-                <label>Enable Weather</label>
+                <label for="i_weather_enable">Enable Weather</label>
                 <label class="toggle"><input type="checkbox" id="i_weather_enable" checked><span class="toggle-slider"></span></label>
             </div>
             <hr>
             <div class="wrapper row-between">
-                <label>Location (Auto)</label>
+                <label for="i_weather_city">Location (Auto)</label>
                 <div class="input-with-btn">
                     <input type="text" id="i_weather_city" class="dark-input" placeholder="e.g. Kemerovo">
                     <button type="button" id="b_apply_city" class="icon-btn apply-btn" title="Apply Location" aria-label="Apply location">✓</button>
@@ -261,7 +261,7 @@
             </div>
             <hr>
             <div class="wrapper row-between">
-                <label>Temp Unit</label>
+                <label for="i_weather_unit">Temp Unit</label>
                 <select id="i_weather_unit" class="dark-select">
                     <option value="celsius">Celsius</option>
                     <option value="fahrenheit">Fahrenheit</option>
@@ -269,7 +269,7 @@
             </div>
             <hr>
             <div class="wrapper row-between">
-                <label>Weather Source</label>
+                <label for="i_weather_provider">Weather Source</label>
                 <select id="i_weather_provider" class="dark-select">
                     <option value="auto" selected>Auto</option>
                     <option value="openmeteo">Open-Meteo</option>
@@ -281,7 +281,7 @@
             <hr>
             <div class="wrapper row-between range-wrapper">
                 <div class="label-with-val">
-                    <label>Weather Text Size</label>
+                    <label for="i_weather_size">Weather Text Size</label>
                     <span class="val-badge" id="v_weather_size">1.1rem</span>
                 </div>
                 <input type="range" id="i_weather_size" min="8" max="25" value="11">
@@ -291,14 +291,14 @@
         <div class="settings-title"><h2>Background</h2></div>
         <div class="param bg-panel">
             <div class="wrapper row-between">
-                <label>Background type</label>
+                <label for="i_bg_type">Background type</label>
                 <select id="i_bg_type" class="dark-select">
                     <option value="local">Local files</option>
                     <option value="wallhaven">Wallhaven</option>
                 </select>
             </div>
             <div class="wrapper row-between mt-10">
-                <label>Frequency</label>
+                <label for="i_bg_frequency">Frequency</label>
                 <div class="input-with-btn">
                     <select id="i_bg_frequency" class="dark-select">
                         <option value="every_tab">Every tab</option>
@@ -316,7 +316,7 @@
                 </div>
             </div>
             <div class="wrapper row-between mt-10 hidden" id="local-order-wrapper">
-                <label>Switch Mode</label>
+                <label for="i_local_order">Switch Mode</label>
                 <select id="i_local_order" class="dark-select">
                     <option value="sequential">Sequential</option>
                     <option value="random">Random</option>
@@ -351,7 +351,7 @@
             
             <div class="wrapper row-between range-wrapper">
                 <div class="label-with-val">
-                    <label>Blur intensity</label>
+                    <label for="i_blur">Blur intensity</label>
                     <span class="val-badge" id="v_blur">0px</span>
                 </div>
                 <input type="range" id="i_blur" min="0" max="20" value="0">
@@ -359,7 +359,7 @@
             <hr>
             <div class="wrapper row-between range-wrapper">
                 <div class="label-with-val">
-                    <label>Brightness</label>
+                    <label for="i_brightness">Brightness</label>
                     <span class="val-badge" id="v_brightness">100%</span>
                 </div>
                 <input type="range" id="i_brightness" min="10" max="100" value="100">
@@ -367,7 +367,7 @@
             <hr>
             <div class="wrapper row-between range-wrapper" id="fade-time-wrapper">
                 <div class="label-with-val">
-                    <label>Fade in time</label>
+                    <label for="i_fade">Fade in time</label>
                     <span class="val-badge" id="v_fade">1000ms</span>
                 </div>
                 <input type="range" id="i_fade" min="0" max="3000" step="100" value="1000">
@@ -392,14 +392,52 @@
                 <input type="file" id="i_import" accept=".json,.zip" hidden>
             </div>
         </div>
+
+        <div id="nova-timer-settings">
+            <div class="settings-title">
+                <h2>Timer Widget</h2>
+            </div>
+            <div class="param">
+                <div class="wrapper row-between">
+                    <label for="i_timer_enable">Enable Timer</label>
+                    <label class="toggle">
+                        <input type="checkbox" id="i_timer_enable" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <hr>
+                <div class="wrapper row-between">
+                    <label for="i_timer_duration">Default Duration (min)</label>
+                    <input type="number" id="i_timer_duration" class="dark-input" min="1" max="180" value="10" style="width: 70px; text-align: center;">
+                </div>
+                <hr>
+                <div class="wrapper row-between">
+                    <label for="i_timer_sound_enable">Timer Sound</label>
+                    <label class="toggle">
+                        <input type="checkbox" id="i_timer_sound_enable" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <hr>
+                <div class="wrapper">
+                    <div class="label-with-val">
+                        <label for="i_timer_volume">Sound Volume</label>
+                        <span class="val-badge" id="timer-volume-label">60%</span>
+                    </div>
+                    <div class="range-wrapper" style="display:flex; align-items:center; gap:10px;">
+                        <input type="range" id="i_timer_volume" min="0" max="100" value="60" step="5">
+                    </div>
+                </div>
+            </div>
+        </div>
     </aside>
 
     <aside id="wallhaven-preview-drawer" aria-label="Wallpaper catalog">
         <div class="wh-drawer-header">
             <div class="wh-drawer-title-group">
-                <div class="drawer-mode-tabs">
-                    <button id="b_drawer_tab_wallhaven" class="drawer-tab-btn active" type="button">Wallhaven</button>
-                    <button id="b_drawer_tab_local" class="drawer-tab-btn" type="button">Local</button>
+                <div class="drawer-mode-tabs" role="tablist" aria-label="Wallpaper source">
+                    <button id="b_drawer_tab_wallhaven" class="drawer-tab-btn active" type="button" role="tab" aria-selected="true">Wallhaven</button>
+                    <button id="b_drawer_tab_local" class="drawer-tab-btn" type="button" role="tab" aria-selected="false">Local</button>
                 </div>
             </div>
             <div class="wh-drawer-header-actions">
@@ -439,7 +477,7 @@
             </button>
             <div class="pagination-info-group">
                 <span id="v_wallhaven_preview_count" class="badge-count"></span>
-                <button id="b_drawer_filter_toggle" class="badge-mode-btn" type="button" title="Quick Filters">
+                <button id="b_drawer_filter_toggle" class="badge-mode-btn" type="button" title="Quick Filters" aria-expanded="false">
                     <span id="v_wallhaven_drawer_mode"></span>
                     <svg class="filter-toggle-icon" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
@@ -468,7 +506,7 @@
             </div>
             <div class="filter-selects-row">
                 <div class="filter-select-group">
-                    <label>Ratio</label>
+                    <label for="i_drawer_ratio">Ratio</label>
                     <select id="i_drawer_ratio" class="dark-select filter-select">
                         <option value="">Any Ratio</option>
                         <option value="16x9,16x10">Wide</option>
@@ -479,7 +517,7 @@
                     </select>
                 </div>
                 <div class="filter-select-group">
-                    <label>Resolution</label>
+                    <label for="i_drawer_resolution">Resolution</label>
                     <select id="i_drawer_resolution" class="dark-select filter-select">
                         <option value="">Any Res</option>
                         <option value="1920x1080">1080p</option>
@@ -491,7 +529,7 @@
                 </div>
             </div>
             <div class="filter-color-section">
-                <div class="filter-color-header" id="wallhaven-color-toggle">
+                <div class="filter-color-header" id="wallhaven-color-toggle" role="button" tabindex="0" aria-expanded="true">
                     <div class="filter-color-label-group">
                         <label>Color</label>
                         <span id="wallhaven-color-toggle-arrow" class="collapse-arrow open">▼</span>
@@ -547,7 +585,7 @@
                 </div>
 
                 <div id="drawer-wh-details-card" class="active-card-tags-section">
-                    <div class="active-tags-header" id="drawer-wh-tags-toggle" role="button" tabindex="0" title="Click to collapse / expand tags">
+                    <div class="active-tags-header" id="drawer-wh-tags-toggle" role="button" tabindex="0" aria-expanded="true" title="Click to collapse / expand tags">
                         <div class="active-tags-title-row">
                             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
@@ -564,7 +602,7 @@
                 </div>
 
                 <div id="drawer-local-pos-card" class="active-card-pos-section hidden">
-                    <div class="active-pos-header" id="drawer-local-pos-toggle" role="button" tabindex="0" title="Click to collapse / expand position slider">
+                    <div class="active-pos-header" id="drawer-local-pos-toggle" role="button" tabindex="0" aria-expanded="true" title="Click to collapse / expand position slider">
                         <div class="active-pos-title-row">
                             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"></path>
@@ -575,7 +613,7 @@
                         <span id="drawer-v-local-pos" class="val-badge">50%</span>
                     </div>
                     <div id="drawer-local-pos-wrap" class="local-pos-wrap">
-                        <input type="range" id="i_drawer_local_pos" min="0" max="100" value="50">
+                        <input type="range" id="i_drawer_local_pos" min="0" max="100" value="50" aria-label="Vertical Position">
                     </div>
                 </div>
             </div>
@@ -615,7 +653,7 @@
     </aside>
     <script src="js/hydrate.js"></script>
 
-    <div id="shortcuts-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title">
+    <dialog id="shortcuts-modal" class="shortcuts-dialog" aria-labelledby="shortcuts-modal-title">
         <div class="modal-card">
             <div class="modal-header">
                 <h3 id="shortcuts-modal-title">Keyboard Shortcuts</h3>
@@ -650,7 +688,7 @@
                 </div>
             </div>
         </div>
-    </div>
+    </dialog>
 
     <dialog id="shortcut-dialog" class="shortcut-dialog" aria-labelledby="shortcut-dialog-title">
         <form id="shortcut-form" method="dialog" class="shortcut-dialog-content">

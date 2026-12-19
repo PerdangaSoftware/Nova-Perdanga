@@ -6,6 +6,32 @@ import { renderGallery } from './gallery.js';
 import { renderLocalPreviews } from './drawer-local.js';
 import { syncPreviewWithActiveWallpaper, updateWallhavenTags } from './drawer-wallhaven.js';
 
+const viewObjectUrls = new Map();
+
+function getViewObjectUrl(id, blob) {
+    if (viewObjectUrls.has(id)) {
+        const existing = viewObjectUrls.get(id);
+        viewObjectUrls.delete(id);
+        viewObjectUrls.set(id, existing);
+        return existing;
+    }
+    if (viewObjectUrls.size >= 3) {
+        const oldestKey = viewObjectUrls.keys().next().value;
+        URL.revokeObjectURL(viewObjectUrls.get(oldestKey));
+        viewObjectUrls.delete(oldestKey);
+    }
+    const url = URL.createObjectURL(blob);
+    viewObjectUrls.set(id, url);
+    return url;
+}
+
+window.addEventListener('pagehide', () => {
+    for (const url of viewObjectUrls.values()) {
+        URL.revokeObjectURL(url);
+    }
+    viewObjectUrls.clear();
+});
+
 export function updatePrevButtonState() {
     const btnPrev = document.getElementById('b_drawer_prev_bg');
     if (!btnPrev) return;
@@ -31,11 +57,15 @@ export function updatePreviewHighlight(activeTarget = null) {
     const items = grid.querySelectorAll('.wh-preview-item');
     if (state.activeDrawerTab === 'local') {
         items.forEach(el => {
-            el.classList.toggle('selected', isLocal && el.dataset.id === target);
+            const selected = isLocal && el.dataset.id === target;
+            el.classList.toggle('selected', selected);
+            el.setAttribute('aria-pressed', String(selected));
         });
     } else {
         items.forEach(el => {
-            el.classList.toggle('selected', !isLocal && isSameWallpaper(el.dataset.path, target));
+            const selected = !isLocal && isSameWallpaper(el.dataset.path, target);
+            el.classList.toggle('selected', selected);
+            el.setAttribute('aria-pressed', String(selected));
         });
     }
 }
@@ -98,9 +128,9 @@ export async function updateActiveWallpaperCard() {
                 e.preventDefault();
                 if (current.type === 'local') {
                     const blob = await idb.get(current.id);
-                    if (blob) window.open(URL.createObjectURL(blob), '_blank');
+                    if (blob) window.open(getViewObjectUrl(current.id, blob), '_blank', 'noopener');
                 } else if (current.url) {
-                    window.open(current.url, '_blank');
+                    window.open(current.url, '_blank', 'noopener');
                 }
             };
         }
@@ -112,7 +142,13 @@ export async function updateActiveWallpaperCard() {
                 const removeIdx = g.findIndex(img => img.id === current.id);
                 if (removeIdx === -1) return;
                 const imgToRemove = g[removeIdx];
-                if (imgToRemove && imgToRemove.type === 'local') await idb.remove(imgToRemove.id);
+                if (imgToRemove && imgToRemove.type === 'local') {
+                    await idb.remove(imgToRemove.id);
+                    if (viewObjectUrls.has(imgToRemove.id)) {
+                        URL.revokeObjectURL(viewObjectUrls.get(imgToRemove.id));
+                        viewObjectUrls.delete(imgToRemove.id);
+                    }
+                }
                 g.splice(removeIdx, 1);
 
                 let curOffset = state.currentLocalOffset !== null 
@@ -228,6 +264,9 @@ export function hydrateDrawerHeader() {
     const countBadge = document.getElementById('v_wallhaven_preview_count');
     const launcherBadge = document.getElementById('v_wallhaven_preview_count_badge');
     const drawerMode = document.getElementById('v_wallhaven_drawer_mode');
+    if (countBadge && countBadge.textContent.trim() && drawerMode && drawerMode.textContent.trim()) {
+        return;
+    }
     const pool = getWallhavenPool();
     const total = parseInt(localStorage.getItem('nova_wh_total') || '0');
     let offset = parseInt(localStorage.getItem('nova_wh_preview_offset') || '0');

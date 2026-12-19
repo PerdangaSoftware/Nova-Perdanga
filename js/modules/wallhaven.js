@@ -1,6 +1,6 @@
 import state, { emit } from './state.js';
 import { storage, idb } from './storage.js';
-import { showToast, generateThumbnail } from './utils.js';
+import { showToast, generateThumbnailMeta } from './utils.js';
 import BackgroundPreloader from './preloader.js';
 
 const apiCache = new Map();
@@ -14,7 +14,6 @@ export function resetWallhavenSession() {
     inFlightRequests.clear();
     isFetchingWallhaven = false;
     state.currentWhOffset = 0;
-    localStorage.removeItem('nova_wh_preview');
     localStorage.setItem('nova_wh_pool', '[]');
     localStorage.setItem('nova_wh_preview_offset', '0');
     localStorage.setItem('nova_wh_api_page', '1');
@@ -190,14 +189,6 @@ export async function doFetchWallhaven(requestedPage = null) {
             pool.push(...newItems);
             saveWallhavenPool(pool);
 
-            const colorMap = JSON.parse(localStorage.getItem('nova_wh_colors') || '{}');
-            newItems.forEach(img => {
-                if (img.colors && img.colors.length > 0) {
-                    colorMap[img.path] = img.colors[0];
-                }
-            });
-            localStorage.setItem('nova_wh_colors', JSON.stringify(colorMap));
-
             const newPaths = newItems.map(i => i.path);
             if (requestedPage === 1) {
                 state.settings.wallhavenQueue = newPaths;
@@ -235,13 +226,6 @@ export async function doFetchWallhaven(requestedPage = null) {
                                 latestPool.push(...more);
                                 saveWallhavenPool(latestPool);
                                 localStorage.setItem('nova_wh_api_page', '2');
-                                const colMap = JSON.parse(localStorage.getItem('nova_wh_colors') || '{}');
-                                more.forEach(img => {
-                                    if (img.colors && img.colors.length > 0) {
-                                        colMap[img.path] = img.colors[0];
-                                    }
-                                });
-                                localStorage.setItem('nova_wh_colors', JSON.stringify(colMap));
                                 if (state.activeDrawerTab === 'wallhaven' && state.currentWhOffset >= 20) {
                                     emit('preview:rerender');
                                 }
@@ -262,7 +246,7 @@ export async function saveCurrentWallhaven() {
         return false;
     }
 
-    const btn = document.getElementById('b_drawer_save') || document.getElementById('active-card-save-btn') || document.getElementById('b_save_wallhaven');
+    const btn = document.getElementById('b_drawer_save');
     const orig = btn ? btn.innerHTML : "";
     if (btn) { 
         btn.innerHTML = "Saving..."; 
@@ -271,28 +255,41 @@ export async function saveCurrentWallhaven() {
 
     try {
         const gallery = await storage.getGallery();
-        if (!gallery.some(img => img.url === currentBg || img.thumb === currentBg)) {
+        const bgFile = currentBg.split('?')[0].split('/').pop();
+        const alreadySaved = gallery.some(img => {
+            if (img.sourceUrl === currentBg || img.url === currentBg || img.thumb === currentBg) return true;
+            if (!bgFile || bgFile.length <= 3) return false;
+            const srcFile = img.sourceUrl ? img.sourceUrl.split('?')[0].split('/').pop() : '';
+            const urlFile = img.url ? img.url.split('?')[0].split('/').pop() : '';
+            return srcFile === bgFile || urlFile === bgFile;
+        });
+
+        if (!alreadySaved) {
             let newImg;
             try {
                 const res = await fetch(currentBg);
                 if (!res.ok) throw new Error("Fetch failed");
                 const blob = await res.blob();
-                const thumb = await generateThumbnail(blob);
-                
-                newImg = { 
-                    id: 'img_wh_' + Date.now() + Math.floor(Math.random() * 100), 
-                    thumb: thumb, 
-                    type: 'local', 
-                    positionY: 50 
+                const meta = await generateThumbnailMeta(blob);
+                if (!meta) throw new Error("Thumbnail failed");
+
+                newImg = {
+                    id: 'img_wh_' + Date.now() + Math.floor(Math.random() * 100),
+                    sourceUrl: currentBg,
+                    thumb: meta.thumb,
+                    width: meta.width,
+                    height: meta.height,
+                    type: 'local',
+                    positionY: 50
                 };
                 await idb.set(newImg.id, blob);
             } catch(err) {
-                newImg = { 
-                    id: 'wallhaven_' + Date.now(), 
-                    url: currentBg, 
-                    thumb: currentBg, 
-                    type: 'wallhaven', 
-                    positionY: 50 
+                newImg = {
+                    id: 'wallhaven_' + Date.now(),
+                    url: currentBg,
+                    thumb: currentBg,
+                    type: 'wallhaven',
+                    positionY: 50
                 };
             }
             

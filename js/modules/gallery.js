@@ -1,34 +1,141 @@
-import state, { emit, on } from './state.js';
+import state, { emit, on, defaultSettings } from './state.js';
 import { storage, idb } from './storage.js';
-import { createZip, parseZip, generateThumbnail, base64ToBlob } from './utils.js';
+import { createZip, parseZip, generateThumbnailMeta, base64ToBlob, showToast } from './utils.js';
 import { loadBackground, preCalculateNextBackground } from './background.js';
+import { formatUrl } from './shortcuts.js';
+
+const VALID_PRESET_ICONS = new Set(['web', 'film', 'code', 'star', 'game', 'music', 'chat']);
+
+function getAppVersion() {
+    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
+        return chrome.runtime.getManifest().version || '1.4';
+    }
+    return '1.4';
+}
+
+function sanitizeImportedSettings(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const s = { ...defaultSettings, ...raw };
+
+    if (typeof s.font !== 'string' || !s.font.trim() || /[;{}<>]/.test(s.font)) {
+        s.font = defaultSettings.font;
+    }
+    if (typeof s.textColor !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(s.textColor)) {
+        s.textColor = defaultSettings.textColor;
+    }
+    if (typeof s.searchBgColor !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(s.searchBgColor)) {
+        s.searchBgColor = defaultSettings.searchBgColor;
+    }
+    if (typeof s.wallhavenColor !== 'string' || (s.wallhavenColor !== '' && !/^[0-9a-fA-F]{6}$/.test(s.wallhavenColor))) {
+        s.wallhavenColor = '';
+    }
+    if (!['google', 'ddg', 'brave', 'startpage', 'qwant'].includes(s.engine)) {
+        s.engine = defaultSettings.engine;
+    }
+    if (!['local', 'wallhaven'].includes(s.bgType)) {
+        s.bgType = defaultSettings.bgType;
+    }
+    if (!['every_tab', 'every_hour', 'every_day', 'never'].includes(s.bgFrequency)) {
+        s.bgFrequency = defaultSettings.bgFrequency;
+    }
+    if (!['sequential', 'random'].includes(s.localOrder)) {
+        s.localOrder = defaultSettings.localOrder;
+    }
+    if (!['bottom', 'top'].includes(s.shortcutsPosition)) {
+        s.shortcutsPosition = defaultSettings.shortcutsPosition;
+    }
+    if (!['small', 'medium', 'large'].includes(s.shortcutsSize)) {
+        s.shortcutsSize = defaultSettings.shortcutsSize;
+    }
+    if (!['celsius', 'fahrenheit'].includes(s.weatherUnit)) {
+        s.weatherUnit = defaultSettings.weatherUnit;
+    }
+    if (!['auto', 'openmeteo', 'metno', '7timer', 'wttr'].includes(s.weatherProvider)) {
+        s.weatherProvider = defaultSettings.weatherProvider;
+    }
+
+    if (Array.isArray(s.shortcuts)) {
+        s.shortcuts = s.shortcuts
+            .slice(0, 8)
+            .map((item, idx) => {
+                if (!item || typeof item !== 'object') return null;
+                const safeUrl = formatUrl(item.url);
+                if (!safeUrl) return null;
+                const entry = {
+                    id: (typeof item.id === 'string' && item.id.trim()) ? item.id : `s_${Date.now()}_${idx}`,
+                    title: (typeof item.title === 'string' && item.title.trim()) ? item.title.trim().slice(0, 80) : 'Site',
+                    url: safeUrl
+                };
+                if (typeof item.customIcon === 'string') {
+                    if (item.customIcon.startsWith('preset:') && VALID_PRESET_ICONS.has(item.customIcon.slice(7))) {
+                        entry.customIcon = item.customIcon;
+                    } else if (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(item.customIcon)) {
+                        entry.customIcon = item.customIcon;
+                    }
+                }
+                return entry;
+            })
+            .filter(Boolean);
+    } else {
+        s.shortcuts = structuredClone(defaultSettings.shortcuts);
+    }
+
+    const numericBounds = [
+        ['bgBlur', 0, 20],
+        ['bgBrightness', 10, 100],
+        ['bgFade', 0, 3000],
+        ['searchBlur', 0, 30],
+        ['searchBgOpacity', 0, 100],
+        ['searchWidth', 300, 1000],
+        ['searchFontSize', 8, 24],
+        ['clockSize', 40, 150],
+        ['dateSize', 10, 30],
+        ['greetingSize', 15, 50],
+        ['weatherSize', 8, 25]
+    ];
+    for (const [key, min, max] of numericBounds) {
+        const n = Number(s[key]);
+        s[key] = Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : defaultSettings[key];
+    }
+
+    return s;
+}
 
 export async function renderGallery() {
-    const counterEl = document.getElementById('gallery-count');
-    if (counterEl) {
-        const gallery = await storage.getGallery();
-        counterEl.textContent = gallery.length;
-    }
 }
 
 export async function uploadLocalImages(files) {
     if (!files || !files.length) return;
     const settings = state.settings;
     const gallery = await storage.getGallery();
-    
+    let uploadedCount = 0;
+    let failedCount = 0;
+
     for (const file of files) {
-        const thumb = await generateThumbnail(file);
-        const newImg = { 
-            id: 'img_' + Date.now() + Math.random().toString(36).substring(2, 7), 
-            thumb: thumb, 
-            type: 'local', 
-            positionY: 50 
+        const meta = await generateThumbnailMeta(file);
+        if (!meta) {
+            failedCount++;
+            continue;
+        }
+        const newImg = {
+            id: 'img_' + Date.now() + Math.random().toString(36).substring(2, 7),
+            thumb: meta.thumb,
+            width: meta.width,
+            height: meta.height,
+            type: 'local',
+            positionY: 50
         };
-        await idb.set(newImg.id, file); 
+        await idb.set(newImg.id, file);
         gallery.unshift(newImg);
         settings.selectedLocalBg = newImg.id;
+        uploadedCount++;
     }
-    
+
+    if (failedCount > 0) {
+        showToast(uploadedCount > 0 ? `Skipped ${failedCount} invalid image(s)` : 'Failed to load image file');
+    }
+    if (uploadedCount === 0) return;
+
     await storage.setGallery(gallery);
     await storage.setSettings(settings);
     renderGallery();
@@ -40,7 +147,7 @@ export async function downloadAllWallpapersZip(btnElement = null) {
     const gallery = await storage.getGallery();
     if (!gallery || gallery.length === 0) return;
 
-    const btn = btnElement || document.getElementById('b_drawer_download_all_local') || document.getElementById('b_download_all_local');
+    const btn = btnElement || document.getElementById('b_drawer_download_all_local');
     const origText = btn ? btn.innerHTML : '';
     if (btn) {
         btn.style.pointerEvents = 'none';
@@ -163,9 +270,10 @@ export function initGallery() {
         });
     }
 
-    const btnDownloadAllLocal = document.getElementById('b_drawer_download_all_local') || document.getElementById('b_download_all_local');
+    const btnDownloadAllLocal = document.getElementById('b_drawer_download_all_local');
     if (btnDownloadAllLocal) {
-        btnDownloadAllLocal.addEventListener('click', async () => {
+        btnDownloadAllLocal.addEventListener('click', async (e) => {
+            e.stopPropagation();
             await downloadAllWallpapersZip(btnDownloadAllLocal);
         });
     }
@@ -222,7 +330,7 @@ export function initGallery() {
                 );
 
                 const configObj = { 
-                    version: "1.4", 
+                    version: getAppVersion(), 
                     settings: cleanSettings, 
                     gallery: cleanGallery, 
                     timerSettings: timerData.nova_timer_settings,
@@ -293,7 +401,8 @@ export function initGallery() {
                     const configText = new TextDecoder().decode(files['config.json']);
                     const importedData = JSON.parse(configText);
 
-                    if (importedData.settings) await storage.setSettings(importedData.settings);
+                    const sanitizedSettings = sanitizeImportedSettings(importedData.settings);
+                    if (sanitizedSettings) await storage.setSettings(sanitizedSettings);
                     if (importedData.timerSettings) {
                         await chrome.storage.local.set({ nova_timer_settings: importedData.timerSettings });
                     }
@@ -320,7 +429,12 @@ export function initGallery() {
                                 const blob = new Blob([imgData], { type: mime });
                                 await idb.set(item.id, blob);
 
-                                item.thumb = await generateThumbnail(blob);
+                                const meta = await generateThumbnailMeta(blob);
+                                if (meta) {
+                                    item.thumb = meta.thumb;
+                                    if (!item.width) item.width = meta.width;
+                                    if (!item.height) item.height = meta.height;
+                                }
                             }
                         }
                         await storage.setGallery(importedData.gallery);
@@ -330,7 +444,8 @@ export function initGallery() {
                     await new Promise(r => setTimeout(r, 10)); 
                     
                     const importedData = JSON.parse(fileContent);
-                    if (importedData.settings) await storage.setSettings(importedData.settings);
+                    const sanitizedSettings = sanitizeImportedSettings(importedData.settings);
+                    if (sanitizedSettings) await storage.setSettings(sanitizedSettings);
                     
                     if (importedData.timerSettings) {
                         await chrome.storage.local.set({ nova_timer_settings: importedData.timerSettings });
@@ -352,7 +467,12 @@ export function initGallery() {
                             if (importedData.gallery) {
                                 const gItem = importedData.gallery.find(g => g.id === id);
                                 if (gItem && (!gItem.thumb || !gItem.thumb.startsWith('data:'))) {
-                                    gItem.thumb = await generateThumbnail(blob);
+                                    const meta = await generateThumbnailMeta(blob);
+                                    if (meta) {
+                                        gItem.thumb = meta.thumb;
+                                        if (!gItem.width) gItem.width = meta.width;
+                                        if (!gItem.height) gItem.height = meta.height;
+                                    }
                                 }
                             }
                         }

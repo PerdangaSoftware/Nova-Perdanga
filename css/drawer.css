@@ -472,6 +472,11 @@ html.init-bg-local:not(.ready) #drawer-local-pos-card {
 }
 .wh-preview-item {
     position: relative;
+    display: block;
+    width: 100%;
+    appearance: none;
+    background-color: transparent;
+    font: inherit;
     aspect-ratio: 16/9;
     background-size: cover;
     background-position: center;
@@ -483,6 +488,12 @@ html.init-bg-local:not(.ready) #drawer-local-pos-card {
     outline: none;
     padding: 0;
     overflow: hidden;
+}
+.wh-preview-item:focus-visible {
+    outline: 2px solid #2dd4bf;
+    outline-offset: 2px;
+    opacity: 1;
+    z-index: 4;
 }
 .wh-preview-item:hover {
     opacity: 1;
@@ -602,12 +613,6 @@ html.init-bg-local:not(.ready) #drawer-local-pos-card {
 }
 .active-del-btn svg {
     display: block;
-}
-.active-del-btn:hover {
-    background: rgba(239, 68, 68, 0.25);
-    border-color: rgba(239, 68, 68, 0.55);
-    color: #fff;
-    transform: translateY(-1px);
 }
 .active-del-btn.hidden {
     display: none !important;
@@ -1001,12 +1006,18 @@ html.init-bg-local:not(.ready) #drawer-local-pos-card {
 
 html.zen-mode #interface,
 html.zen-mode #show-settings,
+html.zen-mode #settings,
 html.zen-mode #wallhaven-preview-drawer,
+html.zen-mode #weather-card,
+html.zen-mode #weather-backdrop,
 html.zen-mode .nova-timer-button,
 html.zen-mode .nova-timer-widget,
 body.zen-mode #interface,
 body.zen-mode #show-settings,
+body.zen-mode #settings,
 body.zen-mode #wallhaven-preview-drawer,
+body.zen-mode #weather-card,
+body.zen-mode #weather-backdrop,
 body.zen-mode .nova-timer-button,
 body.zen-mode .nova-timer-widget {
     opacity: 0 !important;

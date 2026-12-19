@@ -225,7 +225,6 @@ export async function fetchMetNorwayWeather(city, lat, lon, isFahrenheit, timeou
     const latParam = Number(resolvedLat).toFixed(4);
     const lonParam = Number(resolvedLon).toFixed(4);
     const res = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${latParam}&lon=${lonParam}`, {
-        headers: { 'User-Agent': 'Nova-Perdanga/1.4 ya.zhdanov.r@proton.me' },
         signal: AbortSignal.timeout(timeoutMs)
     });
     if (!res.ok) throw new Error(`MET Norway HTTP ${res.status}`);
@@ -565,7 +564,6 @@ export async function fetchMetNorwayDetailed(city, lat, lon, isFahrenheit, timeo
     const latParam = Number(resolvedLat).toFixed(4);
     const lonParam = Number(resolvedLon).toFixed(4);
     const res = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${latParam}&lon=${lonParam}`, {
-        headers: { 'User-Agent': 'Nova-Perdanga/1.4 ya.zhdanov.r@proton.me' },
         signal: AbortSignal.timeout(timeoutMs)
     });
     if (!res.ok) throw new Error(`MET Norway HTTP ${res.status}`);
@@ -893,6 +891,11 @@ export async function fetchDetailedForecast(city, lat, lon, isFahrenheit, prefer
             resolvedLon = loc.lon;
             resolvedCity = loc.city;
         }
+    } else if (resolvedCity && (resolvedLat == null || resolvedLon == null)) {
+        const coords = await resolveCoordinates(resolvedCity, resolvedLat, resolvedLon);
+        resolvedLat = coords.lat;
+        resolvedLon = coords.lon;
+        resolvedCity = coords.city;
     }
 
     const providerFetchers = {
@@ -968,32 +971,66 @@ export function renderWeatherCard(data, serviceUrl) {
         const globalMax = hasRange ? Math.max(...numericMaxs) : 100;
         const span = Math.max(1, globalMax - globalMin);
 
-        dailyListEl.innerHTML = data.daily.map((item, idx) => {
+        const dailyNodes = data.daily.map((item, idx) => {
             let leftPct = 0;
             let widthPct = 100;
             if (hasRange && typeof item.minVal === 'number' && typeof item.maxVal === 'number') {
                 leftPct = Math.max(0, Math.min(88, ((item.minVal - globalMin) / span) * 100));
                 widthPct = Math.max(12, Math.min(100 - leftPct, ((item.maxVal - item.minVal) / span) * 100));
             }
-            const todayClass = idx === 0 ? ' wc-daily-item--today' : '';
-            return `
-                <div class="wc-daily-item${todayClass}">
-                    <div class="wc-daily-day">
-                        <span class="wc-daily-name">${item.day}</span>
-                        ${item.date ? `<span class="wc-daily-date">${item.date}</span>` : ''}
-                    </div>
-                    <span class="wc-daily-icon">${item.icon}</span>
-                    <span class="wc-daily-desc">${item.desc}</span>
-                    <div class="wc-daily-range">
-                        <span class="wc-daily-min">${item.minTemp}</span>
-                        <div class="wc-daily-bar-track">
-                            <div class="wc-daily-bar-fill" style="left: ${leftPct.toFixed(1)}%; width: ${widthPct.toFixed(1)}%;"></div>
-                        </div>
-                        <span class="wc-daily-max">${item.maxTemp}</span>
-                    </div>
-                </div>
-            `;
-        }).join('');
+
+            const row = document.createElement('div');
+            row.className = idx === 0 ? 'wc-daily-item wc-daily-item--today' : 'wc-daily-item';
+
+            const dayCol = document.createElement('div');
+            dayCol.className = 'wc-daily-day';
+
+            const dayName = document.createElement('span');
+            dayName.className = 'wc-daily-name';
+            dayName.textContent = item.day || '';
+            dayCol.appendChild(dayName);
+
+            if (item.date) {
+                const dayDate = document.createElement('span');
+                dayDate.className = 'wc-daily-date';
+                dayDate.textContent = item.date;
+                dayCol.appendChild(dayDate);
+            }
+
+            const iconSpan = document.createElement('span');
+            iconSpan.className = 'wc-daily-icon';
+            iconSpan.textContent = item.icon || '';
+
+            const descSpan = document.createElement('span');
+            descSpan.className = 'wc-daily-desc';
+            descSpan.textContent = item.desc || '';
+
+            const rangeWrap = document.createElement('div');
+            rangeWrap.className = 'wc-daily-range';
+
+            const minSpan = document.createElement('span');
+            minSpan.className = 'wc-daily-min';
+            minSpan.textContent = item.minTemp || '';
+
+            const barTrack = document.createElement('div');
+            barTrack.className = 'wc-daily-bar-track';
+
+            const barFill = document.createElement('div');
+            barFill.className = 'wc-daily-bar-fill';
+            barFill.style.left = `${leftPct.toFixed(1)}%`;
+            barFill.style.width = `${widthPct.toFixed(1)}%`;
+            barTrack.appendChild(barFill);
+
+            const maxSpan = document.createElement('span');
+            maxSpan.className = 'wc-daily-max';
+            maxSpan.textContent = item.maxTemp || '';
+
+            rangeWrap.append(minSpan, barTrack, maxSpan);
+            row.append(dayCol, iconSpan, descSpan, rangeWrap);
+            return row;
+        });
+
+        dailyListEl.replaceChildren(...dailyNodes);
     }
 }
 
@@ -1158,6 +1195,7 @@ export function initWeatherEvents() {
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && card && card.classList.contains('show')) {
+            e.stopPropagation();
             closeWeatherCard();
         }
     });
@@ -1208,7 +1246,24 @@ export async function updateWeather(force = false) {
         let initialLon = null;
         let initialCity = cityQuery;
 
-        if (!cityQuery) {
+        if (cityQuery) {
+            if (cacheRaw) {
+                try {
+                    const cached = JSON.parse(cacheRaw);
+                    if ((cached.cityQuery || '') === cityQuery && cached.lat != null && cached.lon != null) {
+                        initialLat = cached.lat;
+                        initialLon = cached.lon;
+                        initialCity = cached.city || cityQuery;
+                    }
+                } catch {}
+            }
+            if (initialLat == null || initialLon == null) {
+                const coords = await resolveCoordinates(cityQuery, null, null);
+                initialLat = coords.lat;
+                initialLon = coords.lon;
+                initialCity = coords.city || cityQuery;
+            }
+        } else {
             const ipLocation = await fetchIpLocation();
             if (ipLocation) {
                 initialLat = ipLocation.lat;
@@ -1217,17 +1272,6 @@ export async function updateWeather(force = false) {
             }
         }
 
-        const buildAutoTasks = () => {
-            const tasks = [];
-            if (initialCity || (initialLat != null && initialLon != null)) {
-                tasks.push(fetchOpenMeteoWeather(initialCity, initialLat, initialLon, isFahrenheit));
-                tasks.push(fetchMetNorwayWeather(initialCity, initialLat, initialLon, isFahrenheit));
-                tasks.push(fetch7TimerWeather(initialCity, initialLat, initialLon, isFahrenheit));
-            }
-            tasks.push(fetchWttrWeather(initialCity, initialLat, initialLon, isFahrenheit));
-            return tasks;
-        };
-
         const providerFetchers = {
             openmeteo: () => fetchOpenMeteoWeather(initialCity, initialLat, initialLon, isFahrenheit),
             metno: () => fetchMetNorwayWeather(initialCity, initialLat, initialLon, isFahrenheit),
@@ -1235,15 +1279,27 @@ export async function updateWeather(force = false) {
             wttr: () => fetchWttrWeather(initialCity, initialLat, initialLon, isFahrenheit)
         };
 
-        let weatherData;
+        const order = (initialCity || (initialLat != null && initialLon != null))
+            ? ['openmeteo', 'metno', '7timer', 'wttr']
+            : ['wttr'];
         if (provider !== 'auto' && providerFetchers[provider]) {
+            const existingIdx = order.indexOf(provider);
+            if (existingIdx !== -1) order.splice(existingIdx, 1);
+            order.unshift(provider);
+        }
+
+        let weatherData = null;
+        let lastErr = null;
+        for (const key of order) {
             try {
-                weatherData = await providerFetchers[provider]();
-            } catch {
-                weatherData = await Promise.any(buildAutoTasks());
+                weatherData = await providerFetchers[key]();
+                break;
+            } catch (err) {
+                lastErr = err;
             }
-        } else {
-            weatherData = await Promise.any(buildAutoTasks());
+        }
+        if (!weatherData) {
+            throw lastErr || new Error('All weather providers failed');
         }
 
         const displayCity = weatherData.city || initialCity || "Local";

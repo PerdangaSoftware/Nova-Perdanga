@@ -12,6 +12,21 @@
     }
     if (!s) s = {};
 
+    const versionBadge = document.getElementById('v_app_version');
+    if (versionBadge && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
+        const ver = chrome.runtime.getManifest().version;
+        if (ver) versionBadge.textContent = `v${ver}`;
+    }
+
+    const startupPosRaw = localStorage.getItem('nova_startup_bg_pos');
+    const startupPos = startupPosRaw !== null ? parseInt(startupPosRaw, 10) : s.bgPosition;
+
+    let timerCache = null;
+    try {
+        const rawTimer = localStorage.getItem('nova_timer_settings_cache');
+        if (rawTimer) timerCache = JSON.parse(rawTimer);
+    } catch {}
+
     const ranges = [
         ['i_blur', s.bgBlur, 'v_blur', 'px', 0, 20],
         ['i_search_blur', s.searchBlur, 'v_search_blur', 'px', 0, 30],
@@ -24,7 +39,8 @@
         ['i_date_size', s.dateSize, 'v_date_size', 'rem', 10, 30, 10],
         ['i_greeting_size', s.greetingSize, 'v_greeting_size', 'rem', 15, 50, 10],
         ['i_weather_size', s.weatherSize, 'v_weather_size', 'rem', 8, 25, 10],
-        ['i_drawer_local_pos', s.bgPosition, 'drawer-v-local-pos', '%', 0, 100]
+        ['i_drawer_local_pos', isNaN(startupPos) ? 50 : startupPos, 'drawer-v-local-pos', '%', 0, 100],
+        ['i_timer_volume', timerCache?.timerSoundVolume ?? 60, 'timer-volume-label', '%', 0, 100]
     ];
 
     for (const [id, val, badgeId, unit, min, max, divisor] of ranges) {
@@ -56,6 +72,14 @@
     setChecked('i_weather_enable', s.weatherEnabled);
     setChecked('i_search_auto_color', s.searchAutoColor);
     setChecked('i_shortcuts_enable', Boolean(s.shortcutsEnabled));
+    if (timerCache) {
+        setChecked('i_timer_enable', timerCache.timerEnabled);
+        setChecked('i_timer_sound_enable', timerCache.timerSoundEnabled);
+        if (typeof timerCache.timerDuration === 'number') {
+            const durEl = document.getElementById('i_timer_duration');
+            if (durEl) durEl.value = timerCache.timerDuration / 60;
+        }
+    }
 
     const setValue = (id, val) => {
         if (!val) return;
@@ -68,7 +92,6 @@
     setValue('i_weather_city', s.weatherCity);
     setValue('i_weather_unit', s.weatherUnit);
     setValue('i_weather_provider', s.weatherProvider);
-    setValue('i_weather_service', s.weatherService);
     setValue('i_text_color', s.textColor);
     setValue('i_search_bg_color', s.searchBgColor);
     setValue('i_shortcuts_position', s.shortcutsPosition || 'bottom');
@@ -83,10 +106,12 @@
     const scEnabled = Boolean(s.shortcutsEnabled);
     if (posWrap) posWrap.classList.toggle('hidden', !scEnabled);
     if (sizeWrap) sizeWrap.classList.toggle('hidden', !scEnabled);
-    const whOptions = document.getElementById('wallhaven-options');
-    if (whOptions && s.bgType) {
-        whOptions.classList.toggle('hidden', s.bgType !== 'wallhaven');
-    }
+    const localOrderWrap = document.getElementById('local-order-wrapper');
+    if (localOrderWrap) localOrderWrap.classList.toggle('hidden', s.bgType !== 'local');
+    const localOrderSel = document.getElementById('i_local_order');
+    if (localOrderSel && s.localOrder) localOrderSel.value = s.localOrder;
+    const bgFreqSel = document.getElementById('i_bg_frequency');
+    if (bgFreqSel && s.bgFrequency) bgFreqSel.value = s.bgFrequency;
 
     const countBadge = document.getElementById('v_wallhaven_preview_count');
     const launcherBadge = document.getElementById('v_wallhaven_preview_count_badge');
@@ -103,16 +128,42 @@
     const uploadCard = document.getElementById('drawer-local-upload-card');
     const grid = document.getElementById('wallhaven-preview-grid');
 
+    const applyCollapseHydration = (toggleId, contentId, arrowId, key) => {
+        const isCollapsed = localStorage.getItem(key) === '1';
+        const toggleEl = document.getElementById(toggleId);
+        const contentEl = document.getElementById(contentId);
+        const arrowEl = document.getElementById(arrowId);
+        if (contentEl) contentEl.classList.toggle('collapsed', isCollapsed);
+        if (arrowEl) arrowEl.classList.toggle('open', !isCollapsed);
+        if (toggleEl) toggleEl.setAttribute('aria-expanded', String(!isCollapsed));
+    };
+    applyCollapseHydration('drawer-wh-tags-toggle', 'drawer-wh-tags', 'drawer-wh-tags-arrow', 'nova_wh_tags_collapsed');
+    applyCollapseHydration('wallhaven-color-toggle', 'wallhaven-color-grid', 'wallhaven-color-toggle-arrow', 'nova_wh_color_collapsed');
+    applyCollapseHydration('drawer-local-pos-toggle', 'drawer-local-pos-wrap', 'drawer-local-pos-arrow', 'nova_local_pos_collapsed');
+
+    const localActions = document.getElementById('drawer-local-actions');
+    const localPosCard = document.getElementById('drawer-local-pos-card');
+    const whDetailsCard = document.getElementById('drawer-wh-details-card');
+
     const isLocal = s.bgType === 'local';
     if (isLocal) {
         if (drawerMode) drawerMode.textContent = 'Local Files';
-        if (tabWallhaven) tabWallhaven.classList.remove('active');
-        if (tabLocal) tabLocal.classList.add('active');
+        if (tabWallhaven) {
+            tabWallhaven.classList.remove('active');
+            tabWallhaven.setAttribute('aria-selected', 'false');
+        }
+        if (tabLocal) {
+            tabLocal.classList.add('active');
+            tabLocal.setAttribute('aria-selected', 'true');
+        }
         if (btnDrawerSave) btnDrawerSave.classList.add('hidden');
         if (searchBar) searchBar.classList.add('hidden');
         if (filterToggle) filterToggle.classList.add('hidden');
         if (quickFilters) quickFilters.classList.add('hidden');
         if (uploadCard) uploadCard.classList.remove('hidden');
+        if (localActions) localActions.classList.remove('hidden');
+        if (localPosCard) localPosCard.classList.remove('hidden');
+        if (whDetailsCard) whDetailsCard.classList.add('hidden');
 
         const localTotal = parseInt(localStorage.getItem('nova_gallery_count') || '0');
         let localOffset = parseInt(localStorage.getItem('nova_local_preview_offset') || '0');
@@ -144,12 +195,16 @@
             const activeId = localStorage.getItem('nova_startup_bg_id') || s.selectedLocalBg || cachedSlice.activeId;
             const frag = document.createDocumentFragment();
             cachedSlice.items.forEach((img, i) => {
-                const item = document.createElement('div');
+                const item = document.createElement('button');
+                item.type = 'button';
                 const isSelected = (img.id === activeId);
+                const label = `Wallpaper #${cachedSlice.offset + i + 1}${isSelected ? '' : ' (Click to set)'}`;
                 item.className = 'wh-preview-item' + (isSelected ? ' selected' : '');
                 item.dataset.id = img.id;
                 item.style.backgroundImage = `url('${img.thumb}')`;
-                item.title = `Wallpaper #${cachedSlice.offset + i + 1}${isSelected ? '' : ' (Click to set)'}`;
+                item.title = label;
+                item.setAttribute('aria-label', label);
+                item.setAttribute('aria-pressed', String(isSelected));
                 frag.appendChild(item);
             });
             grid.replaceChildren(frag);
@@ -167,7 +222,12 @@
                 const thumbEl = document.getElementById('active-card-thumb');
                 if (thumbEl && startupBg) thumbEl.style.backgroundImage = `url('${startupBg}')`;
                 const resEl = document.getElementById('active-card-res');
-                if (resEl) resEl.textContent = 'Local File';
+                if (resEl) {
+                    const matchedLocal = cachedSlice?.items?.find(it => it.id === currentId);
+                    resEl.textContent = (matchedLocal && matchedLocal.width && matchedLocal.height)
+                        ? `${matchedLocal.width}×${matchedLocal.height}`
+                        : 'Local File';
+                }
                 const colorsEl = document.getElementById('active-card-colors');
                 if (colorsEl) colorsEl.replaceChildren();
                 const viewBtn = document.getElementById('active-card-view-btn');
@@ -187,9 +247,18 @@
         }
         if (searchBar) searchBar.classList.remove('hidden');
         if (filterToggle) filterToggle.classList.remove('hidden');
-        if (tabWallhaven) tabWallhaven.classList.add('active');
-        if (tabLocal) tabLocal.classList.remove('active');
+        if (tabWallhaven) {
+            tabWallhaven.classList.add('active');
+            tabWallhaven.setAttribute('aria-selected', 'true');
+        }
+        if (tabLocal) {
+            tabLocal.classList.remove('active');
+            tabLocal.setAttribute('aria-selected', 'false');
+        }
         if (uploadCard) uploadCard.classList.add('hidden');
+        if (localActions) localActions.classList.add('hidden');
+        if (localPosCard) localPosCard.classList.add('hidden');
+        if (whDetailsCard) whDetailsCard.classList.remove('hidden');
 
         let pool = [];
         try {
@@ -234,12 +303,16 @@
         if (grid && currentSlice.length > 0) {
             const frag = document.createDocumentFragment();
             currentSlice.forEach(img => {
-                const item = document.createElement('div');
+                const item = document.createElement('button');
+                item.type = 'button';
                 const isSelected = Boolean(currentActive && img.path && (currentActive === img.path || (currentActive.split('/').pop() === img.path.split('/').pop())));
+                const label = img.resolution ? `${img.resolution}${isSelected ? '' : ' (Click to set)'}` : 'Wallpaper';
                 item.className = 'wh-preview-item' + (isSelected ? ' selected' : '');
                 item.dataset.path = img.path;
                 item.style.backgroundImage = `url('${img.thumb || img.path}')`;
-                if (img.resolution) item.title = `${img.resolution}${isSelected ? '' : ' (Click to set)'}`;
+                if (img.resolution) item.title = label;
+                item.setAttribute('aria-label', label);
+                item.setAttribute('aria-pressed', String(isSelected));
                 frag.appendChild(item);
             });
             grid.replaceChildren(frag);
@@ -291,6 +364,38 @@
                     viewBtn.style.display = 'inline-flex';
                     viewBtn.href = currentUrl;
                 }
+
+                const tagsWrap = document.getElementById('drawer-wh-tags');
+                const tagsCountBadge = document.getElementById('drawer-wh-tags-count');
+                if (tagsWrap) {
+                    const idMatch = currentUrl.match(/wallhaven-([a-zA-Z0-9]+)\./i) || currentUrl.match(/\/([a-zA-Z0-9]+)\.(jpg|png|jpeg|webp)/i);
+                    const whId = meta?.id || (idMatch ? idMatch[1] : null);
+                    if (whId) {
+                        try {
+                            const tagsCache = JSON.parse(localStorage.getItem('nova_wh_tags_cache') || '{}');
+                            const cachedTags = tagsCache[whId];
+                            if (Array.isArray(cachedTags)) {
+                                tagsWrap.dataset.whId = whId;
+                                if (tagsCountBadge) tagsCountBadge.textContent = String(cachedTags.length);
+                                if (cachedTags.length === 0) {
+                                    tagsWrap.innerHTML = '<div class="wh-tag-empty">No tags for this wallpaper</div>';
+                                } else {
+                                    const fragTags = document.createDocumentFragment();
+                                    cachedTags.slice(0, 10).forEach(t => {
+                                        const btn = document.createElement('button');
+                                        btn.type = 'button';
+                                        btn.className = 'wh-tag-pill';
+                                        btn.textContent = '#' + t.name;
+                                        btn.title = `Search "${t.name}"`;
+                                        btn.dataset.tagName = t.name;
+                                        fragTags.appendChild(btn);
+                                    });
+                                    tagsWrap.replaceChildren(fragTags);
+                                }
+                            }
+                        } catch {}
+                    }
+                }
             }
         }
     }
@@ -319,6 +424,16 @@
         } else if (dateEl) {
             const now = new Date();
             dateEl.textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+        }
+        const greetEl = document.getElementById('greeting');
+        if (s.greetingsEnabled === false) {
+            if (greetEl) greetEl.style.display = 'none';
+        } else if (greetEl) {
+            const hour = new Date().getHours();
+            let greetText = 'Good evening';
+            if (hour < 12) greetText = 'Good morning';
+            else if (hour < 18) greetText = 'Good afternoon';
+            greetEl.textContent = greetText;
         }
     } catch {}
 
@@ -359,12 +474,6 @@
                     searchContainer.classList.remove('shortcuts-pos-top', 'shortcuts-pos-bottom');
                     searchContainer.classList.add(`shortcuts-pos-${pos}`);
                 }
-            let iconCache = {};
-            try {
-                const rawIconCache = localStorage.getItem('nova_shortcut_cache_v4');
-                if (rawIconCache) iconCache = JSON.parse(rawIconCache);
-            } catch {}
-
             const presetSvgs = {
                 web: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" class="shortcut-fallback-icon"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.6" opacity="0.9"></circle><ellipse cx="12" cy="12" rx="4.5" ry="9.5" stroke="currentColor" stroke-width="1.4" opacity="0.75"></ellipse><path d="M2.5 12h19" stroke="currentColor" stroke-width="1.6" opacity="0.9"></path><path d="M4.5 7h15" stroke="currentColor" stroke-width="1.2" opacity="0.6"></path><path d="M4.5 17h15" stroke="currentColor" stroke-width="1.2" opacity="0.6"></path></svg>',
                 film: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shortcut-fallback-icon"><rect x="2" y="2" width="20" height="20" rx="3"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>',
@@ -374,14 +483,27 @@
                 music: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shortcut-fallback-icon"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>',
                 chat: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shortcut-fallback-icon"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>'
             };
+            const normalizeSafeUrl = (raw) => {
+                let u = String(raw || '').trim();
+                if (!u) return '';
+                if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(u)) u = 'https://' + u;
+                try {
+                    const parsed = new URL(u);
+                    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? u : '';
+                } catch {
+                    return '';
+                }
+            };
             const shortcuts = Array.isArray(s.shortcuts) ? s.shortcuts : [];
             if (shortcuts.length > 0) {
                 grid.innerHTML = '';
                 shortcuts.slice(0, 8).forEach(item => {
+                    const safeUrl = normalizeSafeUrl(item.url);
+                    if (!safeUrl) return;
                     const itemEl = document.createElement('a');
                     itemEl.className = 'shortcut-item';
-                    itemEl.href = item.url;
-                    itemEl.title = `${item.title} (${item.url})`;
+                    itemEl.href = safeUrl;
+                    itemEl.title = `${item.title} (${safeUrl})`;
                     itemEl.dataset.id = item.id;
 
                     const circle = document.createElement('div');
@@ -391,52 +513,36 @@
                         if (item.customIcon.startsWith('preset:')) {
                             const presetKey = item.customIcon.slice(7);
                             circle.innerHTML = presetSvgs[presetKey] || presetSvgs.web;
-                        } else {
+                        } else if (item.customIcon.startsWith('data:image/')) {
                             const img = document.createElement('img');
                             img.className = 'shortcut-favicon';
                             img.src = item.customIcon;
                             img.alt = item.title;
                             circle.appendChild(img);
-                        }
-                    } else {
-                        const cached = iconCache[item.url];
-                        if (cached === 'fallback') {
-                            circle.innerHTML = presetSvgs.web;
                         } else {
-                            let host = '';
-                            try {
-                                const u = new URL(item.url.startsWith('http') ? item.url : 'https://' + item.url);
-                                host = u.hostname;
-                            } catch {}
-                            const favUrl = host ? `https://icons.duckduckgo.com/ip3/${host}.ico` : '';
-                            if (favUrl) {
-                                const img = document.createElement('img');
-                                img.className = 'shortcut-favicon';
-                                img.src = favUrl;
-                                img.alt = item.title;
-                                img.onload = () => {
-                                    if (img.naturalWidth <= 16 && img.naturalHeight <= 16) {
-                                        img.remove();
-                                        circle.innerHTML = presetSvgs.web;
-                                        try {
-                                            iconCache[item.url] = 'fallback';
-                                            localStorage.setItem('nova_shortcut_cache_v4', JSON.stringify(iconCache));
-                                        } catch {}
-                                    }
-                                };
-                                img.onerror = () => {
-                                    img.remove();
-                                    circle.innerHTML = presetSvgs.web;
-                                    try {
-                                        iconCache[item.url] = 'fallback';
-                                        localStorage.setItem('nova_shortcut_cache_v4', JSON.stringify(iconCache));
-                                    } catch {}
-                                };
-                                circle.appendChild(img);
-                            } else {
+                            circle.innerHTML = presetSvgs.web;
+                        }
+                    } else if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
+                        const fav = new URL(chrome.runtime.getURL('/_favicon/'));
+                        fav.searchParams.set('pageUrl', safeUrl);
+                        fav.searchParams.set('size', '64');
+                        const img = document.createElement('img');
+                        img.className = 'shortcut-favicon';
+                        img.src = fav.toString();
+                        img.alt = item.title;
+                        img.onload = () => {
+                            if (img.naturalWidth === 0) {
+                                img.remove();
                                 circle.innerHTML = presetSvgs.web;
                             }
-                        }
+                        };
+                        img.onerror = () => {
+                            img.remove();
+                            circle.innerHTML = presetSvgs.web;
+                        };
+                        circle.appendChild(img);
+                    } else {
+                        circle.innerHTML = presetSvgs.web;
                     }
 
                     const titleEl = document.createElement('span');

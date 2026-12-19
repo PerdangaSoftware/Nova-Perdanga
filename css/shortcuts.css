@@ -112,7 +112,7 @@
     width: var(--sc-size);
     height: var(--sc-size);
     border-radius: 50%;
-    background: rgba(var(--search-bg-r, 255), var(--search-bg-g, 255), var(--search-bg-b, 255), max(0.12, calc(var(--search-bg-opacity, 25) / 200)));
+    background: rgba(var(--search-bg-r, 255), var(--search-bg-g, 255), var(--search-bg-b, 255), max(0.12, calc(var(--search-bg-opacity, 0.25) * 0.5)));
     backdrop-filter: blur(calc(var(--search-blur, 10px) + 4px));
     -webkit-backdrop-filter: blur(calc(var(--search-blur, 10px) + 4px));
     border: 1px solid rgba(255, 255, 255, 0.16);
@@ -127,7 +127,7 @@
 
 .shortcut-item:hover .shortcut-icon-circle {
     border-color: rgba(255, 255, 255, 0.45);
-    background: rgba(var(--search-bg-r, 255), var(--search-bg-g, 255), var(--search-bg-b, 255), max(0.28, calc(var(--search-bg-opacity, 25) / 100)));
+    background: rgba(var(--search-bg-r, 255), var(--search-bg-g, 255), var(--search-bg-b, 255), max(0.28, var(--search-bg-opacity, 0.25)));
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 14px rgba(var(--search-bg-r, 255), var(--search-bg-g, 255), var(--search-bg-b, 255), 0.35);
 }
 

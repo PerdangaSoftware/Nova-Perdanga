@@ -93,12 +93,14 @@ export function renderWallhavenPreviews(explicitOffset = null) {
     const drawerQueryInput = document.getElementById('i_drawer_query');
     const btnDrawerQueryClear = document.getElementById('b_drawer_query_clear');
 
-    const sh = document.getElementById('startup-hide-css');
-    if (sh) sh.remove();
-    document.documentElement.classList.remove('init-bg-local');
-
-    if (tabWh) tabWh.classList.add('active');
-    if (tabLocal) tabLocal.classList.remove('active');
+    if (tabWh) {
+        tabWh.classList.add('active');
+        tabWh.setAttribute('aria-selected', 'true');
+    }
+    if (tabLocal) {
+        tabLocal.classList.remove('active');
+        tabLocal.setAttribute('aria-selected', 'false');
+    }
     if (uploadCard) uploadCard.classList.add('hidden');
     const localActions = document.getElementById('drawer-local-actions');
     if (localActions) localActions.classList.add('hidden');
@@ -181,21 +183,6 @@ export function renderWallhavenPreviews(explicitOffset = null) {
 
     const currentActive = (state.settings.bgType === 'wallhaven') ? getCurrentScreenWallpaperUrl() : null;
 
-    try {
-        const sliceData = {
-            offset,
-            total,
-            currentActive,
-            items: currentSlice.map(img => ({
-                id: img.id,
-                path: img.path,
-                thumb: img.thumb,
-                resolution: img.resolution
-            }))
-        };
-        localStorage.setItem('nova_wh_slice_cache', JSON.stringify(sliceData));
-    } catch {}
-
     const existingItems = grid.querySelectorAll('.wh-preview-item');
     const isSameSlice = existingItems.length === currentSlice.length &&
         Array.from(existingItems).every((el, i) => el.dataset.path === currentSlice[i].path);
@@ -204,10 +191,11 @@ export function renderWallhavenPreviews(explicitOffset = null) {
         existingItems.forEach((item, sliceIdx) => {
             const img = currentSlice[sliceIdx];
             const isSelected = isSameWallpaper(currentActive, img.path);
+            const label = img.resolution ? `${img.resolution}${isSelected ? '' : ' (Click to set)'}` : 'Wallpaper';
             item.classList.toggle('selected', isSelected);
-            if (img.resolution) {
-                item.title = `${img.resolution}${isSelected ? '' : ' (Click to set)'}`;
-            }
+            item.setAttribute('aria-pressed', String(isSelected));
+            if (img.resolution) item.title = label;
+            item.setAttribute('aria-label', label);
         });
         updateActiveWallpaperCard();
         updatePrevButtonState();
@@ -216,17 +204,15 @@ export function renderWallhavenPreviews(explicitOffset = null) {
 
     const items = currentSlice.map(img => {
         const isSelected = isSameWallpaper(currentActive, img.path);
-        const item = document.createElement('div');
+        const label = img.resolution ? `${img.resolution}${isSelected ? '' : ' (Click to set)'}` : 'Wallpaper';
+        const item = document.createElement('button');
+        item.type = 'button';
         item.className = 'wh-preview-item' + (isSelected ? ' selected' : '');
         item.dataset.path = img.path;
         item.style.backgroundImage = `url('${img.thumb}')`;
-        if (img.resolution) {
-            item.title = `${img.resolution}${isSelected ? '' : ' (Click to set)'}`;
-        }
-        item.addEventListener('click', (e) => {
-            e.stopPropagation();
-            selectWallhavenPreviewImage(img);
-        });
+        if (img.resolution) item.title = label;
+        item.setAttribute('aria-label', label);
+        item.setAttribute('aria-pressed', String(isSelected));
         return item;
     });
 
@@ -308,12 +294,6 @@ export async function selectWallhavenPreviewImage(img) {
         state.settings.wallhavenQueue.unshift(img.path);
     }
 
-    if (img.colors && img.colors.length > 0) {
-        const colorMap = JSON.parse(localStorage.getItem('nova_wh_colors') || '{}');
-        colorMap[img.path] = img.colors[0];
-        localStorage.setItem('nova_wh_colors', JSON.stringify(colorMap));
-    }
-
     state.settings.bgType = 'wallhaven';
     state.activeDrawerTab = 'wallhaven';
     const bgTypeInput = document.getElementById('i_bg_type');
@@ -356,10 +336,6 @@ export async function submitDrawerQuery() {
     if (!q) return;
     state.settings.wallhavenMode = 'search';
     state.settings.wallhavenQuery = q;
-    const inputWh = document.getElementById('i_wallhaven');
-    if (inputWh) inputWh.value = q;
-    const inputWhMode = document.getElementById('i_wallhaven_mode');
-    if (inputWhMode) inputWhMode.value = 'search';
     if (btnDrawerQueryClear) btnDrawerQueryClear.classList.remove('hidden');
     resetWallhavenSession();
     state.currentWhOffset = 0;
@@ -534,11 +510,28 @@ function renderWhTags(tags, container) {
         return;
     }
     if (countBadge) countBadge.textContent = `${tags.length}`;
+    const pillButtons = container.querySelectorAll('.wh-tag-pill');
+    const slice = tags.slice(0, 10);
+    const sameRendered = pillButtons.length === slice.length &&
+        Array.from(pillButtons).every((btn, i) => btn.textContent === '#' + slice[i].name);
+    if (sameRendered) {
+        pillButtons.forEach((btn, i) => {
+            if (!btn.dataset.bound) {
+                btn.dataset.bound = '1';
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    searchWallhavenTag(slice[i].name);
+                });
+            }
+        });
+        return;
+    }
     container.replaceChildren();
-    tags.slice(0, 10).forEach(t => {
+    slice.forEach(t => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'wh-tag-pill';
+        btn.dataset.bound = '1';
         btn.textContent = '#' + t.name;
         btn.title = `Search "${t.name}"`;
         btn.addEventListener('click', (e) => {

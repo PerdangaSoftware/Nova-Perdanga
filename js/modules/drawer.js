@@ -2,7 +2,7 @@ import state, { emit, on } from './state.js';
 import { storage, saveSnapshot } from './storage.js';
 import { isSameWallpaper, getCurrentScreenWallpaperUrl, loadBackground, switchToNextWallpaper, switchToPrevWallpaper, preCalculateNextBackground } from './background.js';
 import { getWallhavenPool, fetchWallhavenBatch, resetWallhavenSession, doFetchWallhaven, saveCurrentWallhaven } from './wallhaven.js';
-import { renderGallery, downloadAllWallpapersZip } from './gallery.js';
+import { renderGallery } from './gallery.js';
 import { updatePrevButtonState, updatePreviewHighlight, jumpToActiveWallpaper, updateActiveWallpaperCard, hydrateDrawerHeader, downloadCurrentWallhaven } from './drawer-card.js';
 import { syncLocalPreviewWithCurrentBackground, renderLocalPreviews } from './drawer-local.js';
 import { syncPreviewWithActiveWallpaper, syncPreviewWithCurrentBackground, renderWallhavenPreviews, changeWallhavenPreviewOffset, selectWallhavenPreviewImage, updateWallhavenCategoryChips, submitDrawerQuery, searchWallhavenTag, updateWallhavenTags } from './drawer-wallhaven.js';
@@ -33,13 +33,39 @@ export function toggleWhDrawer(forceState, shouldSync = true) {
     if (!domWhDrawer) return;
     const stateVal = forceState !== undefined ? forceState : !domWhDrawer.classList.contains('shown');
     domWhDrawer.classList.toggle('shown', stateVal);
-    if (domWhDrawerQuickBtn) domWhDrawerQuickBtn.classList.toggle('active', stateVal);
+    if (domWhDrawerQuickBtn) {
+        domWhDrawerQuickBtn.classList.toggle('active', stateVal);
+        domWhDrawerQuickBtn.setAttribute('aria-expanded', String(stateVal));
+    }
     document.body.classList.toggle('drawer-open', stateVal);
     localStorage.setItem('nova_drawer_open', stateVal ? '1' : '0');
     saveSnapshot();
     if (stateVal && shouldSync) {
         syncPreviewWithActiveWallpaper(null, true);
     }
+}
+
+function bindCollapsibleSection(toggleEl, contentEl, arrowEl, storageKey) {
+    if (!toggleEl || !contentEl) return;
+    const applyState = (collapsed) => {
+        contentEl.classList.toggle('collapsed', collapsed);
+        if (arrowEl) arrowEl.classList.toggle('open', !collapsed);
+        toggleEl.setAttribute('aria-expanded', String(!collapsed));
+    };
+    const handleToggle = (e) => {
+        e.stopPropagation();
+        const isCollapsed = !contentEl.classList.contains('collapsed');
+        applyState(isCollapsed);
+        localStorage.setItem(storageKey, isCollapsed ? '1' : '0');
+    };
+    toggleEl.addEventListener('click', handleToggle);
+    toggleEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleToggle(e);
+        }
+    });
+    applyState(localStorage.getItem(storageKey) === '1');
 }
 
 export function initDrawer() {
@@ -265,34 +291,23 @@ export function initDrawer() {
         });
     }
 
-    const tagsToggle = document.getElementById('drawer-wh-tags-toggle');
-    const tagsWrap = document.getElementById('drawer-wh-tags');
-    const tagsArrow = document.getElementById('drawer-wh-tags-arrow');
-    if (tagsToggle && tagsWrap) {
-        tagsToggle.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const isCollapsed = tagsWrap.classList.toggle('collapsed');
-            if (tagsArrow) tagsArrow.classList.toggle('open', !isCollapsed);
-            localStorage.setItem('nova_wh_tags_collapsed', isCollapsed ? '1' : '0');
-        });
-        const savedCollapsed = localStorage.getItem('nova_wh_tags_collapsed');
-        if (savedCollapsed === '1') {
-            tagsWrap.classList.add('collapsed');
-            if (tagsArrow) tagsArrow.classList.remove('open');
-        } else {
-            tagsWrap.classList.remove('collapsed');
-            if (tagsArrow) tagsArrow.classList.add('open');
-        }
-    }
+    bindCollapsibleSection(
+        document.getElementById('drawer-wh-tags-toggle'),
+        document.getElementById('drawer-wh-tags'),
+        document.getElementById('drawer-wh-tags-arrow'),
+        'nova_wh_tags_collapsed'
+    );
 
     const btnDrawerFilterToggle = document.getElementById('b_drawer_filter_toggle');
     const drawerQuickFilters = document.getElementById('drawer-quick-filters');
     if (btnDrawerFilterToggle && drawerQuickFilters) {
+        btnDrawerFilterToggle.setAttribute('aria-expanded', String(!drawerQuickFilters.classList.contains('hidden')));
         btnDrawerFilterToggle.addEventListener('click', (e) => {
             e.stopPropagation();
             const isOpen = !drawerQuickFilters.classList.contains('hidden');
             drawerQuickFilters.classList.toggle('hidden', isOpen);
             btnDrawerFilterToggle.classList.toggle('open', !isOpen);
+            btnDrawerFilterToggle.setAttribute('aria-expanded', String(!isOpen));
         });
     }
 
@@ -303,8 +318,6 @@ export function initDrawer() {
             const mode = chip.dataset.mode;
             if (!mode) return;
             state.settings.wallhavenMode = mode;
-            const whModeInput = document.getElementById('i_wallhaven_mode');
-            if (whModeInput) whModeInput.value = mode;
             resetWallhavenSession();
             state.currentWhOffset = 0;
             const grid = document.getElementById('wallhaven-preview-grid');
@@ -325,8 +338,6 @@ export function initDrawer() {
             const range = chip.dataset.range;
             if (!range) return;
             state.settings.wallhavenTopRange = range;
-            const topRangeInput = document.getElementById('i_wallhaven_toprange');
-            if (topRangeInput) topRangeInput.value = range;
             resetWallhavenSession();
             state.currentWhOffset = 0;
             const grid = document.getElementById('wallhaven-preview-grid');
@@ -345,8 +356,6 @@ export function initDrawer() {
         drawerRatioSel.addEventListener('change', async (e) => {
             e.stopPropagation();
             state.settings.wallhavenRatio = e.target.value;
-            const ratioInput = document.getElementById('i_wallhaven_ratio');
-            if (ratioInput) ratioInput.value = e.target.value;
             resetWallhavenSession();
             state.currentWhOffset = 0;
             const grid = document.getElementById('wallhaven-preview-grid');
@@ -364,8 +373,6 @@ export function initDrawer() {
         drawerResSel.addEventListener('change', async (e) => {
             e.stopPropagation();
             state.settings.wallhavenResolution = e.target.value;
-            const resInput = document.getElementById('i_wallhaven_resolution');
-            if (resInput) resInput.value = e.target.value;
             resetWallhavenSession();
             state.currentWhOffset = 0;
             const grid = document.getElementById('wallhaven-preview-grid');
@@ -409,10 +416,6 @@ export function initDrawer() {
             btnDrawerQueryClear.classList.add('hidden');
             state.settings.wallhavenMode = 'top';
             state.settings.wallhavenQuery = '';
-            const inputWh = document.getElementById('i_wallhaven');
-            if (inputWh) inputWh.value = '';
-            const inputWhMode = document.getElementById('i_wallhaven_mode');
-            if (inputWhMode) inputWhMode.value = 'top';
             resetWallhavenSession();
             state.currentWhOffset = 0;
             const grid = document.getElementById('wallhaven-preview-grid');
@@ -426,45 +429,19 @@ export function initDrawer() {
         });
     }
 
-    const colorToggle = document.getElementById('wallhaven-color-toggle');
-    const colorGrid = document.getElementById('wallhaven-color-grid');
-    const colorArrow = document.getElementById('wallhaven-color-toggle-arrow');
-    if (colorToggle && colorGrid) {
-        colorToggle.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const isCollapsed = colorGrid.classList.toggle('collapsed');
-            if (colorArrow) colorArrow.classList.toggle('open', !isCollapsed);
-            localStorage.setItem('nova_wh_color_collapsed', isCollapsed ? '1' : '0');
-        });
-        const savedCollapsed = localStorage.getItem('nova_wh_color_collapsed');
-        if (savedCollapsed === '1') {
-            colorGrid.classList.add('collapsed');
-            if (colorArrow) colorArrow.classList.remove('open');
-        } else {
-            colorGrid.classList.remove('collapsed');
-            if (colorArrow) colorArrow.classList.add('open');
-        }
-    }
+    bindCollapsibleSection(
+        document.getElementById('wallhaven-color-toggle'),
+        document.getElementById('wallhaven-color-grid'),
+        document.getElementById('wallhaven-color-toggle-arrow'),
+        'nova_wh_color_collapsed'
+    );
 
-    const posToggle = document.getElementById('drawer-local-pos-toggle');
-    const posWrap = document.getElementById('drawer-local-pos-wrap');
-    const posArrow = document.getElementById('drawer-local-pos-arrow');
-    if (posToggle && posWrap) {
-        posToggle.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const isCollapsed = posWrap.classList.toggle('collapsed');
-            if (posArrow) posArrow.classList.toggle('open', !isCollapsed);
-            localStorage.setItem('nova_local_pos_collapsed', isCollapsed ? '1' : '0');
-        });
-        const savedCollapsed = localStorage.getItem('nova_local_pos_collapsed');
-        if (savedCollapsed === '1') {
-            posWrap.classList.add('collapsed');
-            if (posArrow) posArrow.classList.remove('open');
-        } else {
-            posWrap.classList.remove('collapsed');
-            if (posArrow) posArrow.classList.add('open');
-        }
-    }
+    bindCollapsibleSection(
+        document.getElementById('drawer-local-pos-toggle'),
+        document.getElementById('drawer-local-pos-wrap'),
+        document.getElementById('drawer-local-pos-arrow'),
+        'nova_local_pos_collapsed'
+    );
 
     const drawerLocalPosInput = document.getElementById('i_drawer_local_pos');
     if (drawerLocalPosInput) {
@@ -490,14 +467,6 @@ export function initDrawer() {
                 await storage.setGallery(gallery);
                 if (settings.bgType === 'local') preCalculateNextBackground();
             }
-        });
-    }
-
-    const btnDrawerDownloadAll = document.getElementById('b_drawer_download_all_local');
-    if (btnDrawerDownloadAll) {
-        btnDrawerDownloadAll.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            await downloadAllWallpapersZip(btnDrawerDownloadAll);
         });
     }
 }

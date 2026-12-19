@@ -109,6 +109,7 @@
 .wrapper { display: flex; flex-direction: column; padding: 12px 0; gap: 8px; }
 .wrapper.row-between { flex-direction: row; justify-content: space-between; align-items: center; }
 .wrapper label { font-size: 0.9rem; color: #dedede; }
+.wrapper label[for] { cursor: pointer; }
 
 .header-with-badge { display: flex; align-items: center; gap: 8px; }
 .badge-count {
@@ -374,33 +375,30 @@ html:not(.ready) .toggle-slider:before {
     box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
 }
 
-.modal-overlay {
+.shortcuts-dialog {
+    border: none;
+    background: transparent;
+    padding: 0;
+    width: 90%;
+    max-width: 480px;
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    inset: 0;
+    margin: auto;
+    overflow: visible;
+    color: #fff;
+}
+
+.shortcuts-dialog::backdrop {
     background: rgba(0, 0, 0, 0.65);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    z-index: 100;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 1;
-    transition: opacity 0.2s ease;
-}
-
-.modal-overlay.hidden {
-    display: none !important;
 }
 
 .modal-card {
     background: #141414;
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 16px;
-    width: 90%;
-    max-width: 480px;
+    width: 100%;
     padding: 24px;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
     color: #fff;

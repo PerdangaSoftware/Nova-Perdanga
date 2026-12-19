@@ -9,8 +9,12 @@ import { toggleWhDrawer, syncPreviewWithActiveWallpaper } from './drawer.js';
 export const toggleShortcutsModal = (forceState) => {
     const shortcutsModal = document.getElementById('shortcuts-modal');
     if (!shortcutsModal) return;
-    const stateVal = forceState !== undefined ? forceState : shortcutsModal.classList.contains('hidden');
-    shortcutsModal.classList.toggle('hidden', !stateVal);
+    const shouldOpen = forceState !== undefined ? forceState : !shortcutsModal.open;
+    if (shouldOpen) {
+        if (!shortcutsModal.open) shortcutsModal.showModal();
+    } else {
+        if (shortcutsModal.open) shortcutsModal.close();
+    }
 };
 
 export const toggleZenMode = (forceState, silent = false) => {
@@ -43,18 +47,33 @@ export function initHotkeys() {
     });
 
     window.addEventListener('keydown', async (e) => {
-        const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
-        const isInputFocused = activeTag === 'input' || activeTag === 'textarea' || (document.activeElement && document.activeElement.isContentEditable);
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        const shortcutDialog = document.getElementById('shortcut-dialog');
+        if (shortcutDialog && shortcutDialog.open) return;
+
+        if (shortcutsModal && shortcutsModal.open) {
+            if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) {
+                e.preventDefault();
+                toggleShortcutsModal(false);
+            }
+            return;
+        }
+
+        const activeEl = document.activeElement;
+        const activeTag = activeEl ? activeEl.tagName.toLowerCase() : '';
+        const isInputFocused = activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select' || Boolean(activeEl && activeEl.isContentEditable);
+        const isInteractiveFocused = activeTag === 'button' || activeTag === 'a' || activeEl?.getAttribute('role') === 'button';
 
         const code = e.code;
         const key = e.key ? e.key.toLowerCase() : '';
         const domWhDrawer = document.getElementById('wallhaven-preview-drawer');
         const domSettings = document.getElementById('settings');
         const searchInput = document.getElementById('searchbar');
+        const weatherCard = document.getElementById('weather-card');
 
         if (key === 'escape' || code === 'Escape') {
-            if (shortcutsModal && !shortcutsModal.classList.contains('hidden')) {
-                toggleShortcutsModal(false);
+            if (weatherCard && weatherCard.classList.contains('show')) {
                 return;
             }
             if (document.body.classList.contains('zen-mode')) {
@@ -74,13 +93,25 @@ export function initHotkeys() {
 
         if (isInputFocused) return;
 
+        if (e.key === '?' || (e.shiftKey && code === 'Slash')) {
+            e.preventDefault();
+            toggleShortcutsModal();
+            return;
+        }
+
         if (code === 'KeyW' || key === 'w' || key === 'ц') {
             e.preventDefault();
             toggleWhDrawer();
             return;
         }
 
-        if (code === 'Slash' || key === '/' || key === '.' || code === 'Space' || key === ' ') {
+        if (!e.shiftKey && (code === 'Slash' || key === '/' || key === '.')) {
+            e.preventDefault();
+            if (searchInput) searchInput.focus();
+            return;
+        }
+
+        if (!isInteractiveFocused && (code === 'Space' || key === ' ')) {
             e.preventDefault();
             if (searchInput) searchInput.focus();
             return;

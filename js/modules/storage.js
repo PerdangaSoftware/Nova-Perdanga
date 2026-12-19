@@ -106,6 +106,11 @@ export async function initSettings() {
     state.activeDrawerTab = state.settings.bgType === 'local' ? 'local' : 'wallhaven';
     localStorage.setItem('nova_font_cache', state.settings.font);
     try {
+        localStorage.removeItem('nova_wh_colors');
+        localStorage.removeItem('nova_wh_slice_cache');
+        localStorage.removeItem('nova_startup_bg_meta');
+        localStorage.removeItem('nova_wh_preview');
+        localStorage.removeItem('nova_shortcut_cache_v4');
         localStorage.setItem('nova_settings_cache', JSON.stringify(state.settings));
         saveSnapshot();
     } catch {}

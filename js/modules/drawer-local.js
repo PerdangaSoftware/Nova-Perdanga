@@ -1,8 +1,6 @@
 import state from './state.js';
 import { storage } from './storage.js';
-import { loadBackground } from './background.js';
-import { renderGallery } from './gallery.js';
-import { updatePrevButtonState, updatePreviewHighlight, updateActiveWallpaperCard } from './drawer-card.js';
+import { updatePrevButtonState, updateActiveWallpaperCard } from './drawer-card.js';
 import { syncPreviewWithActiveWallpaper } from './drawer-wallhaven.js';
 
 export async function syncLocalPreviewWithCurrentBackground() {
@@ -24,12 +22,14 @@ export async function renderLocalPreviews(explicitOffset = null) {
     const filterToggle = document.getElementById('b_drawer_filter_toggle');
     const quickFilters = document.getElementById('drawer-quick-filters');
 
-    const sh = document.getElementById('startup-hide-css');
-    if (sh) sh.remove();
-    document.documentElement.classList.remove('init-bg-local');
-
-    if (tabWh) tabWh.classList.remove('active');
-    if (tabLocal) tabLocal.classList.add('active');
+    if (tabWh) {
+        tabWh.classList.remove('active');
+        tabWh.setAttribute('aria-selected', 'false');
+    }
+    if (tabLocal) {
+        tabLocal.classList.add('active');
+        tabLocal.setAttribute('aria-selected', 'true');
+    }
     if (drawerMode) drawerMode.textContent = 'Local Files';
     if (uploadCard) uploadCard.classList.remove('hidden');
     const localActions = document.getElementById('drawer-local-actions');
@@ -102,8 +102,11 @@ export async function renderLocalPreviews(explicitOffset = null) {
         existingItems.forEach((item, sliceIdx) => {
             const img = currentSlice[sliceIdx];
             const isSelected = (state.settings.bgType === 'local' && img.id === activeId);
+            const label = `Wallpaper #${offset + sliceIdx + 1}${isSelected ? '' : ' (Click to set)'}`;
             item.classList.toggle('selected', isSelected);
-            item.title = `Wallpaper #${offset + sliceIdx + 1}${isSelected ? '' : ' (Click to set)'}`;
+            item.setAttribute('aria-pressed', String(isSelected));
+            item.title = label;
+            item.setAttribute('aria-label', label);
         });
         updateActiveWallpaperCard();
         updatePrevButtonState();
@@ -112,35 +115,15 @@ export async function renderLocalPreviews(explicitOffset = null) {
 
     const items = currentSlice.map((img, sliceIdx) => {
         const isSelected = (state.settings.bgType === 'local' && img.id === activeId);
-        const item = document.createElement('div');
+        const label = `Wallpaper #${offset + sliceIdx + 1}${isSelected ? '' : ' (Click to set)'}`;
+        const item = document.createElement('button');
+        item.type = 'button';
         item.className = 'wh-preview-item' + (isSelected ? ' selected' : '');
         item.dataset.id = img.id;
         item.style.backgroundImage = `url('${img.thumb || img.url}')`;
-        item.title = `Wallpaper #${offset + sliceIdx + 1}${isSelected ? '' : ' (Click to set)'}`;
-        item.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            if (state.settings.selectedLocalBg === img.id && state.settings.bgType === 'local') return;
-
-            const prevId = state.settings.selectedLocalBg;
-            if (!state.settings.localHistory) state.settings.localHistory = [];
-            if (prevId && prevId !== img.id) {
-                state.settings.localHistory.push(prevId);
-                if (state.settings.localHistory.length > 50) state.settings.localHistory.shift();
-            }
-
-            state.settings.bgType = 'local';
-            state.settings.selectedLocalBg = img.id;
-            const bgTypeInput = document.getElementById('i_bg_type');
-            if (bgTypeInput) bgTypeInput.value = 'local';
-            const hubTitle = document.getElementById('v_hub_launcher_title');
-            if (hubTitle) hubTitle.textContent = 'Browse Local Files';
-            await storage.setSettings(state.settings);
-            updatePreviewHighlight(img.id);
-            updateActiveWallpaperCard();
-            updatePrevButtonState();
-            renderGallery();
-            await loadBackground(false, false);
-        });
+        item.title = label;
+        item.setAttribute('aria-label', label);
+        item.setAttribute('aria-pressed', String(isSelected));
         return item;
     });
 

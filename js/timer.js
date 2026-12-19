@@ -23,10 +23,12 @@
     let intervalId = null;
     let alarmInterval = null;
     let alarmTimeout = null;
+    let audioCtx = null;
     let elements = {};
     let dragData = null;
     let hasMoved = false;
     let isInitialized = false;
+    let timerSettingsBound = false;
     let originalTitle = "New Tab";
 
     async function loadData() {
@@ -37,6 +39,9 @@
         settings.timerDuration = ts.timerDuration !== undefined ? ts.timerDuration : 600;
         settings.timerSoundEnabled = ts.timerSoundEnabled !== undefined ? ts.timerSoundEnabled : true;
         settings.timerSoundVolume = ts.timerSoundVolume !== undefined ? ts.timerSoundVolume : 60;
+        try {
+            localStorage.setItem('nova_timer_settings_cache', JSON.stringify(settings));
+        } catch {}
 
         const s = data.nova_timer_state || {};
         state.isRunning = s.isRunning || false;
@@ -55,6 +60,9 @@
     }
 
     async function saveSettings() {
+        try {
+            localStorage.setItem('nova_timer_settings_cache', JSON.stringify(settings));
+        } catch {}
         await chrome.storage.local.set({ nova_timer_settings: { ...settings } });
     }
 
@@ -64,6 +72,9 @@
         const button = document.createElement('div');
         button.id = 'nova-timer-button';
         button.className = 'nova-timer-button';
+        button.setAttribute('role', 'button');
+        button.setAttribute('tabindex', '0');
+        button.setAttribute('aria-label', 'Toggle timer');
         button.innerHTML = `
             <svg class="nova-timer-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="13" r="8"/>
@@ -127,6 +138,12 @@
         elements.header = widget.querySelector('.nova-timer-widget-header');
 
         button.addEventListener('mousedown', handleDragStart('button'));
+        button.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                if (state.isExpanded) collapse(); else expand();
+            }
+        });
         elements.header.addEventListener('mousedown', handleDragStart('widget'));
 
         elements.collapseBtn.addEventListener('mousedown', (e) => e.stopPropagation());
@@ -165,6 +182,10 @@
         if (intervalId) { clearInterval(intervalId); intervalId = null; }
         if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
         if (alarmTimeout) { clearTimeout(alarmTimeout); alarmTimeout = null; }
+        if (audioCtx) {
+            audioCtx.close().catch(() => {});
+            audioCtx = null;
+        }
         document.title = originalTitle;
     }
 
@@ -449,36 +470,48 @@
         }
     }
 
+    function getAudioContext() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!audioCtx || audioCtx.state === 'closed') {
+            audioCtx = new AudioCtx();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+    }
+
     function playMySound(vol) {
         try {
-            const ctx = new (window.AudioContext || window.webkitAudioContext)();
-            if (ctx.state === 'suspended') ctx.resume();
-            
+            const ctx = getAudioContext();
+            if (!ctx) return;
+
             const masterVol = (vol / 100) * (vol / 100);
             if (masterVol === 0) return;
 
             const freqs = [261.63, 329.63, 392.00, 493.88, 587.33];
-            const duration = 2.5; 
-            
+            const duration = 2.5;
+
             freqs.forEach((freq, i) => {
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.type = 'triangle';
                 osc.frequency.value = freq;
-                
+
                 osc.connect(gain);
                 gain.connect(ctx.destination);
-                
+
                 gain.gain.setValueAtTime(0, ctx.currentTime);
                 const startTime = ctx.currentTime + (i * 0.08);
-                
+
                 gain.gain.linearRampToValueAtTime(0.15 * masterVol, startTime + 0.3);
                 gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
-                
+
                 osc.start(startTime);
                 osc.stop(startTime + duration);
             });
-            
+
             const bassOsc = ctx.createOscillator();
             const bassGain = ctx.createGain();
             bassOsc.type = 'sine';
@@ -495,11 +528,23 @@
         }
     }
 
+    function playAlarmChime() {
+        if (!state.isAlarmPlaying || !settings.timerSoundEnabled) return;
+        if (navigator.locks && typeof navigator.locks.request === 'function') {
+            navigator.locks.request('nova_timer_alarm_sound', { ifAvailable: true }, async (lock) => {
+                if (!lock || !state.isAlarmPlaying || !settings.timerSoundEnabled) return;
+                playMySound(settings.timerSoundVolume);
+                await new Promise(resolve => setTimeout(resolve, 2600));
+            }).catch(() => {});
+        } else {
+            playMySound(settings.timerSoundVolume);
+        }
+    }
+
     function startAlarm(remainingTime = 60000) {
         if (alarmInterval !== null) return;
-        const playOnce = () => { playMySound(settings.timerSoundVolume); };
-        playOnce();
-        alarmInterval = setInterval(playOnce, 3000);
+        playAlarmChime();
+        alarmInterval = setInterval(playAlarmChime, 3000);
         if (alarmTimeout) clearTimeout(alarmTimeout);
         alarmTimeout = setTimeout(() => userStopAlarm(), remainingTime);
     }
@@ -526,49 +571,52 @@
 
     function injectSettings() {
         const settingsPanel = document.getElementById('settings');
-        if (!settingsPanel) return;
-        if (document.getElementById('nova-timer-settings')) return;
+        if (!settingsPanel || timerSettingsBound) return;
+        timerSettingsBound = true;
 
-        const section = document.createElement('div');
-        section.id = 'nova-timer-settings';
-        section.innerHTML = `
-            <div class="settings-title">
-                <h2>Timer Widget</h2>
-            </div>
-            <div class="param">
-                <div class="wrapper row-between">
-                    <label>Enable Timer</label>
-                    <label class="toggle">
-                        <input type="checkbox" id="i_timer_enable">
-                        <span class="toggle-slider"></span>
-                    </label>
+        let section = document.getElementById('nova-timer-settings');
+        if (!section) {
+            section = document.createElement('div');
+            section.id = 'nova-timer-settings';
+            section.innerHTML = `
+                <div class="settings-title">
+                    <h2>Timer Widget</h2>
                 </div>
-                <hr>
-                <div class="wrapper row-between">
-                    <label>Default Duration (min)</label>
-                    <input type="number" id="i_timer_duration" class="dark-input" min="1" max="180" value="10" style="width: 70px; text-align: center;">
-                </div>
-                <hr>
-                <div class="wrapper row-between">
-                    <label>Timer Sound</label>
-                    <label class="toggle">
-                        <input type="checkbox" id="i_timer_sound_enable">
-                        <span class="toggle-slider"></span>
-                    </label>
-                </div>
-                <hr>
-                <div class="wrapper">
-                    <div class="label-with-val">
-                        <label>Sound Volume</label>
-                        <span class="val-badge" id="timer-volume-label">60%</span>
+                <div class="param">
+                    <div class="wrapper row-between">
+                        <label for="i_timer_enable">Enable Timer</label>
+                        <label class="toggle">
+                            <input type="checkbox" id="i_timer_enable">
+                            <span class="toggle-slider"></span>
+                        </label>
                     </div>
-                    <div class="range-wrapper" style="display:flex; align-items:center; gap:10px;">
-                        <input type="range" id="i_timer_volume" min="0" max="100" value="60" step="5">
+                    <hr>
+                    <div class="wrapper row-between">
+                        <label for="i_timer_duration">Default Duration (min)</label>
+                        <input type="number" id="i_timer_duration" class="dark-input" min="1" max="180" value="10" style="width: 70px; text-align: center;">
+                    </div>
+                    <hr>
+                    <div class="wrapper row-between">
+                        <label for="i_timer_sound_enable">Timer Sound</label>
+                        <label class="toggle">
+                            <input type="checkbox" id="i_timer_sound_enable">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <hr>
+                    <div class="wrapper">
+                        <div class="label-with-val">
+                            <label for="i_timer_volume">Sound Volume</label>
+                            <span class="val-badge" id="timer-volume-label">60%</span>
+                        </div>
+                        <div class="range-wrapper" style="display:flex; align-items:center; gap:10px;">
+                            <input type="range" id="i_timer_volume" min="0" max="100" value="60" step="5">
+                        </div>
                     </div>
                 </div>
-            </div>
-        `;
-        settingsPanel.appendChild(section);
+            `;
+            settingsPanel.appendChild(section);
+        }
 
         const enableInput = document.getElementById('i_timer_enable');
         const durationInput = document.getElementById('i_timer_duration');
@@ -688,6 +736,9 @@
             settings.timerDuration = newSettings.timerDuration !== undefined ? newSettings.timerDuration : 600;
             settings.timerSoundEnabled = newSettings.timerSoundEnabled !== undefined ? newSettings.timerSoundEnabled : true;
             settings.timerSoundVolume = newSettings.timerSoundVolume !== undefined ? newSettings.timerSoundVolume : 60;
+            try {
+                localStorage.setItem('nova_timer_settings_cache', JSON.stringify(settings));
+            } catch {}
 
             const enableInput = document.getElementById('i_timer_enable');
             const durationInput = document.getElementById('i_timer_duration');

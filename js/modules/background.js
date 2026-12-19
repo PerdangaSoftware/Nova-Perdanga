@@ -74,6 +74,15 @@ export async function preCalculateNextBackground() {
         const settings = state.settings;
         const gallery = await storage.getGallery();
         let nextThumbUrl = "";
+        let nextPaletteSource = "";
+
+        if (settings.bgType === 'local' && gallery.length === 0) {
+            localStorage.removeItem('nova_startup_bg');
+            localStorage.removeItem('nova_startup_bg_id');
+            localStorage.removeItem('nova_local_slice_cache');
+            localStorage.setItem('nova_gallery_count', '0');
+            return;
+        }
 
         if (settings.bgType === 'local' && gallery.length > 0) {
             let currentIndex = gallery.findIndex(i => i.id === settings.selectedLocalBg);
@@ -90,6 +99,7 @@ export async function preCalculateNextBackground() {
                 }
             }
             nextThumbUrl = gallery[targetIndex].thumb || gallery[targetIndex].url;
+            nextPaletteSource = nextThumbUrl;
             
             localStorage.setItem('nova_startup_bg_id', gallery[targetIndex].id);
             localStorage.setItem('nova_startup_bg_type', 'local');
@@ -106,7 +116,9 @@ export async function preCalculateNextBackground() {
                     activeId: gallery[targetIndex].id,
                     items: sliceItems.map(img => ({
                         id: img.id,
-                        thumb: img.thumb || img.url
+                        thumb: img.thumb || img.url,
+                        width: img.width || null,
+                        height: img.height || null
                     }))
                 }));
             } catch {}
@@ -120,33 +132,11 @@ export async function preCalculateNextBackground() {
             }
             if (pool[targetIndex]) {
                 nextThumbUrl = pool[targetIndex].path;
+                nextPaletteSource = pool[targetIndex].thumb || pool[targetIndex].path;
                 localStorage.removeItem('nova_startup_bg_id');
                 localStorage.setItem('nova_startup_bg_type', 'wallhaven');
                 localStorage.setItem('nova_startup_bg_pos', '50');
                 localStorage.setItem('nova_startup_bg_wh_url', nextThumbUrl);
-                try {
-                    localStorage.setItem('nova_startup_bg_meta', JSON.stringify({
-                        path: pool[targetIndex].path,
-                        thumb: pool[targetIndex].thumb,
-                        resolution: pool[targetIndex].resolution,
-                        colors: pool[targetIndex].colors
-                    }));
-                } catch {}
-                const targetOffset = Math.floor(targetIndex / 10) * 10;
-                const sliceItems = pool.slice(targetOffset, targetOffset + 10);
-                try {
-                    localStorage.setItem('nova_wh_slice_cache', JSON.stringify({
-                        offset: targetOffset,
-                        total: parseInt(localStorage.getItem('nova_wh_total') || '0'),
-                        currentActive: nextThumbUrl,
-                        items: sliceItems.map(img => ({
-                            id: img.id,
-                            path: img.path,
-                            thumb: img.thumb,
-                            resolution: img.resolution
-                        }))
-                    }));
-                } catch {}
             }
         }
 
@@ -158,14 +148,14 @@ export async function preCalculateNextBackground() {
             }
 
             if (settings.searchAutoColor) {
-                const color = await extractPalette(nextThumbUrl);
+                const color = await extractPalette(nextThumbUrl, nextPaletteSource || nextThumbUrl, false);
                 if (color) localStorage.setItem('nova_startup_bg_color', JSON.stringify(color));
             }
         }
     } catch {}
 }
 
-export async function applyBackground(originalUrl, objectUrl = null, posY = 50) {
+export async function applyBackground(originalUrl, objectUrl = null, posY = 50, paletteSource = null) {
     const settings = state.settings;
     const displayUrl = objectUrl || originalUrl;
     if (!displayUrl) return;
@@ -222,7 +212,8 @@ export async function applyBackground(originalUrl, objectUrl = null, posY = 50) 
     };
 
     if (settings.searchAutoColor) {
-        const c = await extractPalette(originalUrl);
+        const effectiveSource = objectUrl || paletteSource || originalUrl;
+        const c = await extractPalette(originalUrl, effectiveSource);
         if (c && currentSeq === state.bgSwitchSeq) {
             applyPalette(c);
         }
@@ -497,7 +488,7 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                         state.activeBg = 1;
                         
                         if (settings.searchAutoColor) {
-                            const c = await extractPalette(originalUrl);
+                            const c = await extractPalette(originalUrl, displayUrl);
                             if (c) applyPalette(c);
                         }
                         preCalculateNextBackground();
@@ -505,6 +496,12 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                         emit('gallery:updated', { gallery });
                         emit('preview:sync', { currentUrl: img.id });
                         return; 
+                    }
+                    if (startupRes.url) {
+                        const bg1 = document.getElementById('bg-1');
+                        if (bg1 && !bg1.style.backgroundImage) {
+                            bg1.style.backgroundImage = `url(${startupRes.url})`;
+                        }
                     }
                 }
 
@@ -527,7 +524,6 @@ export async function loadBackground(forceNext = false, isStartup = false) {
             }
         } else {
             const btnRefresh = document.getElementById('b_refresh_bg');
-            const btnNextWh = document.getElementById('b_next_wh');
             
             let pool = getWallhavenPool();
             if (pool.length === 0) {
@@ -580,7 +576,7 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                     state.activeBg = 1;
                     
                     if (settings.searchAutoColor) {
-                        const c = await extractPalette(currentUrl);
+                        const c = await extractPalette(currentUrl, pool[poolIdx]?.thumb || currentUrl);
                         if (c) applyPalette(c);
                     }
                     preCalculateNextBackground();
@@ -589,6 +585,12 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                     emit('preview:sync', { currentUrl });
                     return; 
                 }
+                if (startupRes.url) {
+                    const bg1 = document.getElementById('bg-1');
+                    if (bg1 && !bg1.style.backgroundImage) {
+                        bg1.style.backgroundImage = `url(${startupRes.url})`;
+                    }
+                }
             }
 
             let newObjectUrl = null;
@@ -596,7 +598,6 @@ export async function loadBackground(forceNext = false, isStartup = false) {
             
             if (preloadedPromise) {
                 if (btnRefresh) btnRefresh.style.opacity = "0.5";
-                if (btnNextWh) btnNextWh.style.opacity = "0.5";
                 
                 const preloaded = await preloadedPromise;
                 if (preloaded && preloaded.objectUrl) {
@@ -604,7 +605,7 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                 }
             }
 
-            if (currentUrl) applyBackground(currentUrl, newObjectUrl, 50);
+            if (currentUrl) applyBackground(currentUrl, newObjectUrl, 50, pool[poolIdx]?.thumb || null);
             preloadAdjacentWallhavenWallpapers(pool, poolIdx, currentUrl);
         }
         
@@ -613,8 +614,6 @@ export async function loadBackground(forceNext = false, isStartup = false) {
     } finally {
         state.isLoadingBg = false;
         const btnRefresh = document.getElementById('b_refresh_bg');
-        const btnNextWh = document.getElementById('b_next_wh');
         if (btnRefresh) btnRefresh.style.opacity = "1";
-        if (btnNextWh) btnNextWh.style.opacity = "1";
     }
 }

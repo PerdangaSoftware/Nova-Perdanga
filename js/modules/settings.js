@@ -4,8 +4,8 @@ import { updateClockAndDate } from './clock.js';
 import { updateWeather } from './weather.js';
 import { loadBackground, preCalculateNextBackground, switchToNextWallpaper } from './background.js';
 import { resetWallhavenSession, doFetchWallhaven } from './wallhaven.js';
-import { syncPreviewWithActiveWallpaper, toggleWhDrawer, renderLocalPreviews, renderWallhavenPreviews } from './drawer.js';
-import { applyShortcutsLayout, renderShortcuts } from './shortcuts.js';
+import { syncPreviewWithActiveWallpaper, toggleWhDrawer } from './drawer.js';
+import { applyShortcutsLayout } from './shortcuts.js';
 import { applyPalette } from './utils.js';
 
 export const wallhavenColors = [
@@ -61,8 +61,14 @@ export function initWallhavenColorGrid() {
 export function updateWallhavenColorUI() {
     const badge = document.getElementById('v_wallhaven_color');
     if (badge) {
-        if (state.settings.wallhavenColor) {
-            badge.innerHTML = `<span class="badge-color-dot" style="background:#${state.settings.wallhavenColor}"></span>#${state.settings.wallhavenColor}`;
+        const colorHex = (typeof state.settings.wallhavenColor === 'string' && /^[0-9a-fA-F]{6}$/.test(state.settings.wallhavenColor))
+            ? state.settings.wallhavenColor
+            : '';
+        if (colorHex) {
+            const dot = document.createElement('span');
+            dot.className = 'badge-color-dot';
+            dot.style.background = `#${colorHex}`;
+            badge.replaceChildren(dot, document.createTextNode(`#${colorHex}`));
         } else {
             badge.textContent = 'Any';
         }
@@ -80,6 +86,16 @@ export function updateWallhavenColorUI() {
 export function applySettingsToDOM() {
     const settings = state.settings;
     const rootStyle = state.rootStyle;
+
+    if (typeof window.loadNovaFont === 'function') {
+        window.loadNovaFont(settings.font);
+    }
+
+    const versionBadge = document.getElementById('v_app_version');
+    if (versionBadge && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
+        const version = chrome.runtime.getManifest().version;
+        if (version) versionBadge.textContent = `v${version}`;
+    }
 
     rootStyle.setProperty('--font-family', settings.font);
     rootStyle.setProperty('--text-color', settings.textColor);
@@ -111,12 +127,6 @@ export function applySettingsToDOM() {
     const inputBgType = document.getElementById('i_bg_type');
     const inputBgFrequency = document.getElementById('i_bg_frequency');
     const inputLocalOrder = document.getElementById('i_local_order');
-    const inputWhMode = document.getElementById('i_wallhaven_mode');
-    const inputWhTopRange = document.getElementById('i_wallhaven_toprange');
-    const inputWh = document.getElementById('i_wallhaven');
-    const inputWhRes = document.getElementById('i_wallhaven_resolution');
-    const inputWhResMode = document.getElementById('i_wallhaven_resolution_mode');
-    const inputWhRatio = document.getElementById('i_wallhaven_ratio');
     const inputSearchAuto = document.getElementById('i_search_auto_color');
     const inputSearchColor = document.getElementById('i_search_bg_color');
 
@@ -129,12 +139,6 @@ export function applySettingsToDOM() {
     if (inputBgType) inputBgType.value = settings.bgType;
     if (inputBgFrequency) inputBgFrequency.value = settings.bgFrequency;
     if (inputLocalOrder) inputLocalOrder.value = settings.localOrder || 'sequential';
-    if (inputWhMode) inputWhMode.value = settings.wallhavenMode;
-    if (inputWhTopRange) inputWhTopRange.value = settings.wallhavenTopRange;
-    if (inputWh) inputWh.value = settings.wallhavenQuery;
-    if (inputWhRes) inputWhRes.value = settings.wallhavenResolution;
-    if (inputWhResMode) inputWhResMode.value = settings.wallhavenResolutionMode;
-    if (inputWhRatio) inputWhRatio.value = settings.wallhavenRatio;
     updateWallhavenColorUI();
 
     const hubTitle = document.getElementById('v_hub_launcher_title');
@@ -189,15 +193,6 @@ export function applySettingsToDOM() {
     if (weatherProvider) weatherProvider.value = settings.weatherProvider || 'auto';
     if (greetingsEnable) greetingsEnable.checked = settings.greetingsEnabled;
 
-    const elWhOptions = document.getElementById('wallhaven-options');
-    if (elWhOptions) elWhOptions.classList.toggle('hidden', settings.bgType !== 'wallhaven');
-    const elWhQueryWrap = document.getElementById('wallhaven-query-wrapper');
-    if (elWhQueryWrap) elWhQueryWrap.classList.toggle('hidden', settings.wallhavenMode !== 'search');
-    const elWhTopRangeWrap = document.getElementById('wallhaven-top-range-wrapper');
-    if (elWhTopRangeWrap) elWhTopRangeWrap.classList.toggle('hidden', settings.wallhavenMode !== 'top');
-    const elWhResModeWrap = document.getElementById('wallhaven-res-mode-wrapper');
-    if (elWhResModeWrap) elWhResModeWrap.classList.toggle('hidden', !settings.wallhavenResolution);
-    
     const localOrderWrap = document.getElementById('local-order-wrapper');
     if (localOrderWrap) localOrderWrap.classList.toggle('hidden', settings.bgType !== 'local');
     
@@ -232,10 +227,52 @@ export function applySettingsToDOM() {
     updateClockAndDate();
 }
 
-export const updateSetting = async (key, val, triggerFunc) => { 
-    state.settings[key] = val; 
-    await storage.setSettings(state.settings); 
-    applySettingsToDOM(); 
+const BG_RECALC_KEYS = new Set([
+    'bgType', 'bgFrequency', 'localOrder', 'searchAutoColor',
+    'wallhavenMode', 'wallhavenTopRange', 'wallhavenQuery',
+    'wallhavenResolution', 'wallhavenResolutionMode', 'wallhavenRatio', 'wallhavenColor'
+]);
+
+const VISUAL_SLIDER_CONFIG = {
+    bgBlur: { cssVar: '--bg-blur', badgeId: 'v_blur', formatCss: v => `${v}px`, formatBadge: v => `${v}px` },
+    searchBlur: { cssVar: '--search-blur', badgeId: 'v_search_blur', formatCss: v => `${v}px`, formatBadge: v => `${v}px` },
+    bgBrightness: { cssVar: '--bg-brightness', badgeId: 'v_brightness', formatCss: v => `${v / 100}`, formatBadge: v => `${v}%` },
+    bgFade: { cssVar: '--bg-fade', badgeId: 'v_fade', formatCss: v => `${v}ms`, formatBadge: v => `${v}ms` },
+    searchBgOpacity: { cssVar: '--search-bg-opacity', badgeId: 'v_search_opacity', formatCss: v => `${v / 100}`, formatBadge: v => `${v}%` },
+    searchWidth: { cssVar: '--search-width', badgeId: 'v_search_width', formatCss: v => `${v}px`, formatBadge: v => `${v}px` },
+    searchFontSize: { cssVar: '--search-font-size', badgeId: 'v_search_font', formatCss: v => `${v / 10}rem`, formatBadge: v => `${(v / 10).toFixed(1)}rem` },
+    clockSize: { cssVar: '--clock-size', badgeId: 'v_clock_size', formatCss: v => `${v / 10}rem`, formatBadge: v => `${(v / 10).toFixed(1)}rem` },
+    dateSize: { cssVar: '--date-size', badgeId: 'v_date_size', formatCss: v => `${v / 10}rem`, formatBadge: v => `${(v / 10).toFixed(1)}rem` },
+    greetingSize: { cssVar: '--greeting-size', badgeId: 'v_greeting_size', formatCss: v => `${v / 10}rem`, formatBadge: v => `${(v / 10).toFixed(1)}rem` },
+    weatherSize: { cssVar: '--weather-size', badgeId: 'v_weather_size', formatCss: v => `${v / 10}rem`, formatBadge: v => `${(v / 10).toFixed(1)}rem` }
+};
+
+let persistDebounceTimer = null;
+
+function scheduleSettingsPersist(delay = 200) {
+    if (persistDebounceTimer) clearTimeout(persistDebounceTimer);
+    persistDebounceTimer = setTimeout(() => {
+        persistDebounceTimer = null;
+        storage.setSettings(state.settings);
+    }, delay);
+}
+
+function flushSettingsPersist() {
+    if (persistDebounceTimer) {
+        clearTimeout(persistDebounceTimer);
+        persistDebounceTimer = null;
+    }
+    storage.setSettings(state.settings);
+}
+
+export const updateSetting = async (key, val, triggerFunc) => {
+    if (persistDebounceTimer) {
+        clearTimeout(persistDebounceTimer);
+        persistDebounceTimer = null;
+    }
+    state.settings[key] = val;
+    await storage.setSettings(state.settings);
+    applySettingsToDOM();
     if (key === 'font') localStorage.setItem('nova_font_cache', val);
     if (key === 'weatherEnabled') localStorage.setItem('nova_weather_enabled', val);
     if (key === 'timeEnabled') localStorage.setItem('nova_time_enabled', val);
@@ -243,7 +280,9 @@ export const updateSetting = async (key, val, triggerFunc) => {
     if (key === 'greetingsEnabled') localStorage.setItem('nova_greetings_enabled', val);
     if (key === 'searchAutoColor') localStorage.setItem('nova_search_auto', val);
     if (triggerFunc) triggerFunc();
-    preCalculateNextBackground(); 
+    if (BG_RECALC_KEYS.has(key)) {
+        preCalculateNextBackground();
+    }
 };
 
 export const toggleSettings = (forceState) => {
@@ -256,6 +295,7 @@ export const toggleSettings = (forceState) => {
     domSettings.classList.toggle('shown', stateVal);
     domInterface.classList.toggle('pushed', stateVal);
     domSettingsToggleBtn.classList.toggle('active', stateVal);
+    domSettingsToggleBtn.setAttribute('aria-expanded', String(stateVal));
     document.body.classList.toggle('settings-open', stateVal);
     localStorage.setItem('nova_settings_open', stateVal ? '1' : '0');
     saveSnapshot();
@@ -282,10 +322,20 @@ export function initSettingsUI() {
     Object.keys(sliderMap).forEach(id => {
         const slider = document.getElementById(id);
         if (slider) {
+            const key = sliderMap[id];
+            const cfg = VISUAL_SLIDER_CONFIG[key];
             slider.addEventListener('input', e => {
                 updateSliderFill(e.target);
-                const val = parseInt(e.target.value);
-                updateSetting(sliderMap[e.target.id], val);
+                const val = parseInt(e.target.value, 10);
+                state.settings[key] = val;
+                if (cfg) {
+                    state.rootStyle.setProperty(cfg.cssVar, cfg.formatCss(val));
+                    updateBadge(cfg.badgeId, cfg.formatBadge(val));
+                }
+                scheduleSettingsPersist();
+            });
+            slider.addEventListener('change', () => {
+                flushSettingsPersist();
             });
         }
     });
@@ -294,7 +344,15 @@ export function initSettingsUI() {
     if (inputFont) inputFont.addEventListener('change', e => updateSetting('font', e.target.value));
 
     const inputTextColor = document.getElementById('i_text_color');
-    if (inputTextColor) inputTextColor.addEventListener('input', e => updateSetting('textColor', e.target.value));
+    if (inputTextColor) {
+        inputTextColor.addEventListener('input', e => {
+            const val = e.target.value;
+            state.settings.textColor = val;
+            state.rootStyle.setProperty('--text-color', val);
+            scheduleSettingsPersist();
+        });
+        inputTextColor.addEventListener('change', () => flushSettingsPersist());
+    }
 
     const inputEngine = document.getElementById('i_engine');
     if (inputEngine) inputEngine.addEventListener('change', e => updateSetting('engine', e.target.value));
@@ -308,7 +366,20 @@ export function initSettingsUI() {
     }
 
     const inputSearchColor = document.getElementById('i_search_bg_color');
-    if (inputSearchColor) inputSearchColor.addEventListener('input', e => updateSetting('searchBgColor', e.target.value));
+    if (inputSearchColor) {
+        inputSearchColor.addEventListener('input', e => {
+            const hex = e.target.value;
+            state.settings.searchBgColor = hex;
+            if (!state.settings.searchAutoColor && /^#[0-9a-fA-F]{6}$/.test(hex)) {
+                const r = parseInt(hex.slice(1, 3), 16);
+                const g = parseInt(hex.slice(3, 5), 16);
+                const b = parseInt(hex.slice(5, 7), 16);
+                if (!isNaN(r)) applyPalette({ r, g, b });
+            }
+            scheduleSettingsPersist();
+        });
+        inputSearchColor.addEventListener('change', () => flushSettingsPersist());
+    }
 
     const inputShortcuts = document.getElementById('i_shortcuts_enable');
     if (inputShortcuts) {
@@ -357,62 +428,6 @@ export function initSettingsUI() {
     const inputLocalOrder = document.getElementById('i_local_order');
     if (inputLocalOrder) inputLocalOrder.addEventListener('change', e => updateSetting('localOrder', e.target.value));
 
-    const inputWhMode = document.getElementById('i_wallhaven_mode');
-    if (inputWhMode) {
-        inputWhMode.addEventListener('change', e => { 
-            resetWallhavenSession(); 
-            updateSetting('wallhavenMode', e.target.value, () => loadBackground(true, false)); 
-        });
-    }
-
-    const inputWhTopRange = document.getElementById('i_wallhaven_toprange');
-    if (inputWhTopRange) {
-        inputWhTopRange.addEventListener('change', e => { 
-            resetWallhavenSession(); 
-            updateSetting('wallhavenTopRange', e.target.value, () => loadBackground(true, false)); 
-        });
-    }
-
-    const inputWhRes = document.getElementById('i_wallhaven_resolution');
-    if (inputWhRes) {
-        inputWhRes.addEventListener('change', e => { 
-            resetWallhavenSession(); 
-            updateSetting('wallhavenResolution', e.target.value, () => loadBackground(true, false)); 
-        });
-    }
-
-    const inputWhResMode = document.getElementById('i_wallhaven_resolution_mode');
-    if (inputWhResMode) {
-        inputWhResMode.addEventListener('change', e => { 
-            resetWallhavenSession(); 
-            updateSetting('wallhavenResolutionMode', e.target.value, () => loadBackground(true, false)); 
-        });
-    }
-
-    const inputWhRatio = document.getElementById('i_wallhaven_ratio');
-    if (inputWhRatio) {
-        inputWhRatio.addEventListener('change', e => { 
-            resetWallhavenSession(); 
-            updateSetting('wallhavenRatio', e.target.value, () => loadBackground(true, false)); 
-        });
-    }
-    
-    const inputWh = document.getElementById('i_wallhaven');
-    const applyTag = () => {
-        if (!inputWh) return;
-        resetWallhavenSession();
-        updateSetting('wallhavenQuery', inputWh.value, () => loadBackground(true, false));
-    };
-    const btnApplyWh = document.getElementById('b_apply_wallhaven');
-    if (btnApplyWh) btnApplyWh.addEventListener('click', applyTag);
-    if (inputWh) inputWh.addEventListener('keydown', (e) => { 
-        if (e.key === 'Enter') { 
-            e.preventDefault(); 
-            if (e.isComposing || e.keyCode === 229) return;
-            applyTag(); 
-        } 
-    });
-
     const timeEnable = document.getElementById('i_time_enable');
     if (timeEnable) timeEnable.addEventListener('change', e => updateSetting('timeEnabled', e.target.checked));
 
@@ -459,8 +474,6 @@ export function initSettingsUI() {
 
     const btnRefreshBg = document.getElementById('b_refresh_bg');
     if (btnRefreshBg) btnRefreshBg.addEventListener('click', () => switchToNextWallpaper());
-    const btnNextWh = document.getElementById('b_next_wh');
-    if (btnNextWh) btnNextWh.addEventListener('click', () => switchToNextWallpaper());
 
     const domSettingsToggleBtn = document.getElementById('settings-toggle-btn');
     if (domSettingsToggleBtn) {

@@ -3,7 +3,9 @@ import state from './state.js';
 let lastTimeStr = "";
 let lastDateStr = "";
 let lastGreetStr = "";
-let clockInterval = null;
+let clockTimeout = null;
+let clockActive = false;
+let visibilityListenerBound = false;
 
 let cachedTimeFormatter = null;
 let cachedTimeFormatterKey = '';
@@ -137,11 +139,45 @@ export function updateClockAndDate() {
     } else {
         domGreeting.classList.add('hidden');
     }
+    if (clockActive) {
+        scheduleNextTick();
+    }
+}
+
+function scheduleNextTick() {
+    if (clockTimeout) {
+        clearTimeout(clockTimeout);
+        clockTimeout = null;
+    }
+    if (document.hidden) return;
+    const settings = state.settings;
+    if (!settings.timeEnabled && !settings.dateEnabled && !settings.greetingsEnabled) return;
+
+    const now = Date.now();
+    const delay = (settings.timeEnabled && settings.timeSeconds)
+        ? (1000 - (now % 1000) + 15)
+        : (60000 - (now % 60000) + 25);
+
+    clockTimeout = setTimeout(() => {
+        clockTimeout = null;
+        updateClockAndDate();
+    }, delay);
 }
 
 export function initClock() {
+    clockActive = true;
     updateClockAndDate();
-    if (!clockInterval) {
-        clockInterval = setInterval(updateClockAndDate, 200);
+    if (!visibilityListenerBound) {
+        visibilityListenerBound = true;
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (clockTimeout) {
+                    clearTimeout(clockTimeout);
+                    clockTimeout = null;
+                }
+            } else {
+                updateClockAndDate();
+            }
+        });
     }
 }
