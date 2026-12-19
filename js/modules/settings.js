@@ -188,7 +188,7 @@ export function applySettingsToDOM() {
     if (timeSec) timeSec.checked = settings.timeSeconds;
     if (dateEnable) dateEnable.checked = settings.dateEnabled;
     if (weatherEnable) weatherEnable.checked = settings.weatherEnabled;
-    if (weatherCity) weatherCity.value = settings.weatherCity;
+    if (weatherCity && document.activeElement !== weatherCity) weatherCity.value = settings.weatherCity;
     if (weatherUnit) weatherUnit.value = settings.weatherUnit;
     if (weatherProvider) weatherProvider.value = settings.weatherProvider || 'auto';
     if (greetingsEnable) greetingsEnable.checked = settings.greetingsEnabled;

@@ -440,16 +440,13 @@ html.ready #wallhaven-preview-drawer[data-tab="wallhaven"] :is(
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
-    scrollbar-gutter: stable;
     padding: 2px 4px 6px 4px;
     margin-bottom: 8px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    scrollbar-width: none;
 }
-.wh-drawer-grid-container::-webkit-scrollbar { width: 6px; }
-.wh-drawer-grid-container::-webkit-scrollbar-track { background: transparent; }
-.wh-drawer-grid-container::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 4px; }
-.wh-drawer-grid-container::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.35); }
+.wh-drawer-grid-container::-webkit-scrollbar {
+    display: none;
+}
 
 .wh-drawer-footer {
     display: flex;
@@ -712,12 +709,13 @@ html.ready #wallhaven-preview-drawer[data-tab="wallhaven"] :is(
 .wh-tags-wrap {
     display: flex;
     flex-wrap: wrap;
+    align-content: flex-start;
     gap: 6px;
-    min-height: 48px;
+    height: 54px;
+    min-height: 54px;
     max-height: 54px;
     overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+    scrollbar-width: none;
     transition: opacity 0.15s ease;
 }
 .wh-tags-wrap.loading-fade {
@@ -728,11 +726,7 @@ html.ready #wallhaven-preview-drawer[data-tab="wallhaven"] :is(
     display: none !important;
 }
 .wh-tags-wrap::-webkit-scrollbar {
-    width: 4px;
-}
-.wh-tags-wrap::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.15);
-    border-radius: 4px;
+    display: none;
 }
 .wh-tag-pill {
     background: rgba(255, 255, 255, 0.05);
@@ -758,7 +752,7 @@ html.ready #wallhaven-preview-drawer[data-tab="wallhaven"] :is(
 .wh-tag-loading,
 .wh-tag-empty {
     width: 100%;
-    min-height: 48px;
+    min-height: 54px;
     display: flex;
     align-items: center;
     justify-content: center;

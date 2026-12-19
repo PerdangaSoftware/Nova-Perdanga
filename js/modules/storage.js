@@ -80,6 +80,31 @@ export function saveSnapshot() {
     } catch {}
 }
 
+const recentLocalSettings = [];
+
+export function trackLocalSettingsWrite(newData, now = Date.now()) {
+    try {
+        const json = JSON.stringify(newData);
+        recentLocalSettings.push({ json, ts: now });
+        if (recentLocalSettings.length > 4) recentLocalSettings.shift();
+    } catch {}
+}
+
+export function consumeLocalSettingsEcho(newValue, now = Date.now()) {
+    while (recentLocalSettings.length > 0 && now - recentLocalSettings[0].ts > 2000) {
+        recentLocalSettings.shift();
+    }
+    try {
+        const incoming = JSON.stringify(newValue);
+        const idx = recentLocalSettings.findIndex(entry => entry.json === incoming);
+        if (idx !== -1) {
+            recentLocalSettings.splice(idx, 1);
+            return true;
+        }
+    } catch {}
+    return false;
+}
+
 export const storage = {
     getSettings: async () => {
         const data = await chrome.storage.local.get(['nova_settings']);
@@ -87,6 +112,7 @@ export const storage = {
     },
     setSettings: async (newData) => {
         saveSnapshot();
+        trackLocalSettingsWrite(newData);
         await chrome.storage.local.set({ nova_settings: newData });
     },
     getGallery: async () => {
@@ -100,17 +126,41 @@ export const storage = {
 
 let storageSyncBound = false;
 
+const TRANSIENT_BG_KEYS = new Set(['wallhavenQueue', 'wallhavenHistory', 'localHistory', 'selectedLocalBg']);
+const SHORTCUT_KEYS = ['shortcutsEnabled', 'shortcutsPosition', 'shortcutsSize', 'shortcuts'];
+
+export function classifySettingsDiff(prevSettings, nextSettings) {
+    const prev = prevSettings || {};
+    const next = nextSettings || {};
+    const shortcutsChanged = SHORTCUT_KEYS.some(k => JSON.stringify(prev[k]) !== JSON.stringify(next[k]));
+    const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
+    let uiChanged = false;
+    for (const k of keys) {
+        if (TRANSIENT_BG_KEYS.has(k)) continue;
+        if (JSON.stringify(prev[k]) !== JSON.stringify(next[k])) {
+            uiChanged = true;
+            break;
+        }
+    }
+    return { uiChanged, shortcutsChanged };
+}
+
 export function initStorageSync() {
     if (storageSyncBound || typeof chrome === 'undefined' || !chrome.storage?.onChanged) return;
     storageSyncBound = true;
     chrome.storage.onChanged.addListener((changes, area) => {
         if (area !== 'local') return;
-        if (changes.nova_settings?.newValue) {
-            state.settings = { ...defaultSettings, ...structuredClone(changes.nova_settings.newValue) };
-            state.activeDrawerTab = state.settings.bgType === 'local' ? 'local' : 'wallhaven';
+        if (changes.nova_settings?.newValue && !consumeLocalSettingsEcho(changes.nova_settings.newValue)) {
+            const prevSettings = state.settings;
+            const nextSettings = { ...defaultSettings, ...structuredClone(changes.nova_settings.newValue) };
+            const { uiChanged, shortcutsChanged } = classifySettingsDiff(prevSettings, nextSettings);
+            state.settings = nextSettings;
+            if (prevSettings.bgType !== nextSettings.bgType) {
+                state.activeDrawerTab = nextSettings.bgType === 'local' ? 'local' : 'wallhaven';
+            }
             saveSnapshot();
-            emit('settings:dom_sync');
-            emit('shortcuts:sync');
+            if (uiChanged) emit('settings:dom_sync');
+            if (shortcutsChanged) emit('shortcuts:sync');
         }
         if (changes.nova_gallery?.newValue) {
             const gallery = changes.nova_gallery.newValue;

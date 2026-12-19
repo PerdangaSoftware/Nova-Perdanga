@@ -101,6 +101,42 @@ export function sanitizeImportedSettings(raw) {
     return s;
 }
 
+function clampFinite(val, min, max, fallback) {
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+}
+
+export function sanitizeImportedTimerSettings(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    return {
+        timerEnabled: raw.timerEnabled !== undefined ? Boolean(raw.timerEnabled) : true,
+        timerDuration: Math.round(clampFinite(raw.timerDuration, 60, 10800, 600)),
+        timerSoundEnabled: raw.timerSoundEnabled !== undefined ? Boolean(raw.timerSoundEnabled) : true,
+        timerSoundVolume: Math.round(clampFinite(raw.timerSoundVolume, 0, 100, 60))
+    };
+}
+
+export function sanitizeImportedTimerState(raw, fallbackDuration = 600) {
+    if (!raw || typeof raw !== 'object') return null;
+    const duration = Math.round(clampFinite(raw.duration, 60, 10800, fallbackDuration));
+    const remaining = Math.round(clampFinite(raw.remaining, 0, duration, duration));
+    const clampPos = (pos) => ({
+        x: Math.round(clampFinite(pos?.x, 0, 10000, 20)),
+        y: Math.round(clampFinite(pos?.y, 0, 10000, 20))
+    });
+    return {
+        isRunning: false,
+        endTime: null,
+        remaining,
+        duration,
+        isExpanded: Boolean(raw.isExpanded),
+        buttonPos: clampPos(raw.buttonPos),
+        widgetPos: clampPos(raw.widgetPos),
+        lastCompletedTime: 0,
+        isAlarmPlaying: false
+    };
+}
+
 export async function uploadLocalImages(files) {
     if (!files || !files.length) return;
     const settings = state.settings;
@@ -395,11 +431,16 @@ export function initGallery() {
                         await storage.setGallery(preparedGallery);
                     }
                     if (sanitizedSettings) await storage.setSettings(sanitizedSettings);
-                    if (importedData.timerSettings && typeof importedData.timerSettings === 'object') {
-                        await chrome.storage.local.set({ nova_timer_settings: importedData.timerSettings });
+                    const sanitizedTimerSettings = sanitizeImportedTimerSettings(importedData.timerSettings);
+                    if (sanitizedTimerSettings) {
+                        await chrome.storage.local.set({ nova_timer_settings: sanitizedTimerSettings });
                     }
-                    if (importedData.timerState && typeof importedData.timerState === 'object') {
-                        await chrome.storage.local.set({ nova_timer_state: importedData.timerState });
+                    const sanitizedTimerState = sanitizeImportedTimerState(
+                        importedData.timerState,
+                        sanitizedTimerSettings?.timerDuration || 600
+                    );
+                    if (sanitizedTimerState) {
+                        await chrome.storage.local.set({ nova_timer_state: sanitizedTimerState });
                     }
                 };
 

@@ -1,10 +1,10 @@
 import state, { emit, on } from './state.js';
 import { storage, saveSnapshot } from './storage.js';
 import { isSameWallpaper, getCurrentScreenWallpaperUrl, loadBackground, switchToNextWallpaper, switchToPrevWallpaper, preCalculateNextBackground } from './background.js';
-import { getWallhavenPool, fetchWallhavenBatch, resetWallhavenSession, doFetchWallhaven, saveCurrentWallhaven } from './wallhaven.js';
+import { getWallhavenPool, saveCurrentWallhaven } from './wallhaven.js';
 import { initActiveCardEvents, updatePrevButtonState, updatePreviewHighlight, jumpToActiveWallpaper, updateActiveWallpaperCard, hydrateDrawerHeader, downloadCurrentWallhaven } from './drawer-card.js';
 import { renderLocalPreviews } from './drawer-local.js';
-import { syncPreviewWithActiveWallpaper, renderWallhavenPreviews, changeWallhavenPreviewOffset, selectWallhavenPreviewImage, updateWallhavenCategoryChips, submitDrawerQuery, searchWallhavenTag, updateWallhavenTags } from './drawer-wallhaven.js';
+import { syncPreviewWithActiveWallpaper, renderWallhavenPreviews, changeWallhavenPreviewOffset, selectWallhavenPreviewImage, updateWallhavenCategoryChips, reloadWallhavenCatalog, submitDrawerQuery, searchWallhavenTag, updateWallhavenTags } from './drawer-wallhaven.js';
 
 export {
     updatePrevButtonState,
@@ -194,14 +194,7 @@ export function initDrawer() {
                 if (state.activeDrawerTab === 'local') {
                     await renderLocalPreviews();
                 } else {
-                    resetWallhavenSession();
-                    state.currentWhOffset = 0;
-                    const grid = document.getElementById('wallhaven-preview-grid');
-                    if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
-                    const countBadge = document.getElementById('v_wallhaven_preview_count');
-                    if (countBadge) countBadge.textContent = '...';
-                    await doFetchWallhaven(1);
-                    renderWallhavenPreviews(0);
+                    await reloadWallhavenCatalog({ save: false });
                 }
             } finally {
                 setTimeout(() => {
@@ -316,16 +309,7 @@ export function initDrawer() {
             const mode = chip.dataset.mode;
             if (!mode) return;
             state.settings.wallhavenMode = mode;
-            resetWallhavenSession();
-            state.currentWhOffset = 0;
-            const grid = document.getElementById('wallhaven-preview-grid');
-            if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
-            const countBadge = document.getElementById('v_wallhaven_preview_count');
-            if (countBadge) countBadge.textContent = '...';
-            await storage.setSettings(state.settings);
-            updateWallhavenCategoryChips();
-            await doFetchWallhaven(1);
-            renderWallhavenPreviews(0);
+            await reloadWallhavenCatalog({ syncChips: true });
         });
     });
 
@@ -336,16 +320,7 @@ export function initDrawer() {
             const range = chip.dataset.range;
             if (!range) return;
             state.settings.wallhavenTopRange = range;
-            resetWallhavenSession();
-            state.currentWhOffset = 0;
-            const grid = document.getElementById('wallhaven-preview-grid');
-            if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
-            const countBadge = document.getElementById('v_wallhaven_preview_count');
-            if (countBadge) countBadge.textContent = '...';
-            await storage.setSettings(state.settings);
-            updateWallhavenCategoryChips();
-            await doFetchWallhaven(1);
-            renderWallhavenPreviews(0);
+            await reloadWallhavenCatalog({ syncChips: true });
         });
     });
 
@@ -354,15 +329,7 @@ export function initDrawer() {
         drawerRatioSel.addEventListener('change', async (e) => {
             e.stopPropagation();
             state.settings.wallhavenRatio = e.target.value;
-            resetWallhavenSession();
-            state.currentWhOffset = 0;
-            const grid = document.getElementById('wallhaven-preview-grid');
-            if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
-            const countBadge = document.getElementById('v_wallhaven_preview_count');
-            if (countBadge) countBadge.textContent = '...';
-            await storage.setSettings(state.settings);
-            await doFetchWallhaven(1);
-            renderWallhavenPreviews(0);
+            await reloadWallhavenCatalog();
         });
     }
 
@@ -371,15 +338,7 @@ export function initDrawer() {
         drawerResSel.addEventListener('change', async (e) => {
             e.stopPropagation();
             state.settings.wallhavenResolution = e.target.value;
-            resetWallhavenSession();
-            state.currentWhOffset = 0;
-            const grid = document.getElementById('wallhaven-preview-grid');
-            if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
-            const countBadge = document.getElementById('v_wallhaven_preview_count');
-            if (countBadge) countBadge.textContent = '...';
-            await storage.setSettings(state.settings);
-            await doFetchWallhaven(1);
-            renderWallhavenPreviews(0);
+            await reloadWallhavenCatalog();
         });
     }
 
@@ -414,16 +373,7 @@ export function initDrawer() {
             btnDrawerQueryClear.classList.add('hidden');
             state.settings.wallhavenMode = 'top';
             state.settings.wallhavenQuery = '';
-            resetWallhavenSession();
-            state.currentWhOffset = 0;
-            const grid = document.getElementById('wallhaven-preview-grid');
-            if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
-            const countBadge = document.getElementById('v_wallhaven_preview_count');
-            if (countBadge) countBadge.textContent = '...';
-            await storage.setSettings(state.settings);
-            updateWallhavenCategoryChips();
-            await doFetchWallhaven(1);
-            renderWallhavenPreviews(0);
+            await reloadWallhavenCatalog({ syncChips: true });
         });
     }
 

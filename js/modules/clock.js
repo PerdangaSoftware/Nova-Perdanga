@@ -30,55 +30,6 @@ const dateFormatter = new Intl.DateTimeFormat([], {
     day: 'numeric' 
 });
 
-export function hydrateUI() {
-    try {
-        const s = state.settings;
-
-        if (s.timeEnabled !== false) {
-            const domClock = document.getElementById('clock');
-            if (domClock) {
-                domClock.textContent = getTimeFormatter(Boolean(s.time12h), Boolean(s.timeSeconds)).format(new Date());
-            }
-        }
-
-        if (s.dateEnabled !== false) {
-            const domDate = document.getElementById('date');
-            if (domDate) {
-                domDate.textContent = dateFormatter.format(new Date());
-            }
-        }
-
-        if (s.greetingsEnabled !== false) {
-            const domGreeting = document.getElementById('greeting');
-            if (domGreeting) {
-                const hour = new Date().getHours();
-                let greetText = "Good evening";
-                if (hour < 12) greetText = "Good morning";
-                else if (hour < 18) greetText = "Good afternoon";
-                domGreeting.textContent = greetText;
-            }
-        }
-
-        if (s.weatherEnabled !== false) {
-            const domWeather = document.getElementById('weather');
-            if (domWeather) {
-                try {
-                    const cachedWeather = localStorage.getItem('nova_weather_cache');
-                    if (cachedWeather) {
-                        const w = JSON.parse(cachedWeather);
-                        document.getElementById('weather-temp').textContent = w.temp;
-                        document.getElementById('weather-desc').textContent = w.desc;
-                        document.getElementById('weather-icon').textContent = w.icon;
-                        if (w.serviceUrl) domWeather.href = w.serviceUrl;
-                    } else {
-                        document.getElementById('weather-desc').textContent = "Loading weather...";
-                    }
-                } catch {}
-            }
-        }
-    } catch {}
-}
-
 export function updateClockAndDate() {
     const domClock = document.getElementById('clock');
     const domClockBlock = document.getElementById('time');

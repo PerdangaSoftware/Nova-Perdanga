@@ -3,6 +3,7 @@ import { storage } from './storage.js';
 
 let currentEditingId = null;
 let currentEditingCustomIcon = '';
+let titleWasManual = false;
 let draggedIndex = null;
 let isDragging = false;
 let dragEndTimeout = null;
@@ -199,6 +200,7 @@ export function openAddShortcutDialog(editItem = null) {
     if (editItem) {
         currentEditingId = editItem.id;
         currentEditingCustomIcon = editItem.customIcon || '';
+        titleWasManual = true;
         if (dialogTitle) dialogTitle.textContent = 'Edit Shortcut';
         if (saveBtn) saveBtn.textContent = 'Save';
         if (inputUrl) inputUrl.value = editItem.url;
@@ -208,6 +210,7 @@ export function openAddShortcutDialog(editItem = null) {
     } else {
         currentEditingId = null;
         currentEditingCustomIcon = '';
+        titleWasManual = false;
         if (dialogTitle) dialogTitle.textContent = 'Add Shortcut';
         if (saveBtn) saveBtn.textContent = 'Add';
         if (inputUrl) inputUrl.value = '';
@@ -547,7 +550,6 @@ export function initShortcuts() {
     }
 
     if (inputUrl) {
-        let titleWasManual = false;
         inputTitle.addEventListener('input', () => {
             titleWasManual = inputTitle.value.trim().length > 0;
             updateDialogPreview(inputUrl.value.trim());

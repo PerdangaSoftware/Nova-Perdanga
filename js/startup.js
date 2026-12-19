@@ -54,27 +54,6 @@
         if (!s.shortcutsEnabled) hideCss += 'html:not(.ready) #shortcuts-bar, html:not(.ready) #shortcuts-position-wrapper, html:not(.ready) #shortcuts-size-wrapper { display: none !important; }\n';
         if (s.bgType === 'local') {
             hideCss += 'html:not(.ready) #local-order-wrapper { display: flex !important; }\n';
-            const localTotal = parseInt(localStorage.getItem('nova_gallery_count') || '0');
-            const localOffset = parseInt(localStorage.getItem('nova_local_preview_offset') || '0');
-            if (localTotal > 0) {
-                const countOnPage = Math.min(10, Math.max(1, localTotal - localOffset));
-                const rows = Math.ceil(countOnPage / 2);
-                const approxHeight = rows * 88 + (rows - 1) * 8;
-                hideCss += `html:not(.ready) #wallhaven-preview-grid { min-height: ${approxHeight}px; }\n`;
-            }
-        } else {
-            let whCount = 10;
-            try {
-                const pool = JSON.parse(localStorage.getItem('nova_wh_pool') || '[]');
-                if (Array.isArray(pool) && pool.length > 0) {
-                    const whOff = parseInt(localStorage.getItem('nova_wh_preview_offset') || '0');
-                    const onPage = Math.min(10, Math.max(1, pool.length - whOff));
-                    whCount = onPage;
-                }
-            } catch {}
-            const whRows = Math.ceil(whCount / 2);
-            const whHeight = whRows * 88 + (whRows - 1) * 8;
-            hideCss += `html:not(.ready) #wallhaven-preview-grid { min-height: ${whHeight}px; }\n`;
         }
         if (localStorage.getItem('nova_wh_tags_collapsed') === '1') {
             hideCss += 'html:not(.ready) #drawer-wh-tags { display: none !important; }\n';
@@ -118,7 +97,7 @@
                 if (link) link.remove();
                 return;
             }
-            const href = `https://fonts.googleapis.com/css2?family=${spec}&display=swap`;
+            const href = `https://fonts.googleapis.com/css2?family=${spec}&display=block`;
             if (link && link.href === href) return;
             if (!link) {
                 link = document.createElement('link');
@@ -216,8 +195,10 @@
 
         window.novaStartupBgPromise = new Promise((resolve) => {
             const startupBgId = localStorage.getItem('nova_startup_bg_id');
-            const startupBgUrl = localStorage.getItem('nova_startup_bg');
-            const startupBgType = localStorage.getItem('nova_startup_bg_type') || 'local';
+            const startupBgType = localStorage.getItem('nova_startup_bg_type') || s.bgType || 'local';
+            const startupBgUrl = (startupBgType === 'wallhaven' && s.bgFrequency !== 'every_tab')
+                ? (localStorage.getItem('nova_active_wh_url') || localStorage.getItem('nova_startup_bg'))
+                : localStorage.getItem('nova_startup_bg');
             const startupBgPos = localStorage.getItem('nova_startup_bg_pos') || '50';
 
             const applyBgStyles = (url) => {

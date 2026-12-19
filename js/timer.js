@@ -570,53 +570,9 @@
     }
 
     function injectSettings() {
-        const settingsPanel = document.getElementById('settings');
-        if (!settingsPanel || timerSettingsBound) return;
+        const section = document.getElementById('nova-timer-settings');
+        if (!section || timerSettingsBound) return;
         timerSettingsBound = true;
-
-        let section = document.getElementById('nova-timer-settings');
-        if (!section) {
-            section = document.createElement('div');
-            section.id = 'nova-timer-settings';
-            section.innerHTML = `
-                <div class="settings-title">
-                    <h2>Timer Widget</h2>
-                </div>
-                <div class="param">
-                    <div class="wrapper row-between">
-                        <label for="i_timer_enable">Enable Timer</label>
-                        <label class="toggle">
-                            <input type="checkbox" id="i_timer_enable">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <hr>
-                    <div class="wrapper row-between">
-                        <label for="i_timer_duration">Default Duration (min)</label>
-                        <input type="number" id="i_timer_duration" class="dark-input" min="1" max="180" value="10" style="width: 70px; text-align: center;">
-                    </div>
-                    <hr>
-                    <div class="wrapper row-between">
-                        <label for="i_timer_sound_enable">Timer Sound</label>
-                        <label class="toggle">
-                            <input type="checkbox" id="i_timer_sound_enable">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <hr>
-                    <div class="wrapper">
-                        <div class="label-with-val">
-                            <label for="i_timer_volume">Sound Volume</label>
-                            <span class="val-badge" id="timer-volume-label">60%</span>
-                        </div>
-                        <div class="range-wrapper" style="display:flex; align-items:center; gap:10px;">
-                            <input type="range" id="i_timer_volume" min="0" max="100" value="60" step="5">
-                        </div>
-                    </div>
-                </div>
-            `;
-            settingsPanel.appendChild(section);
-        }
 
         const enableInput = document.getElementById('i_timer_enable');
         const durationInput = document.getElementById('i_timer_duration');
@@ -661,6 +617,7 @@
             if (!state.isRunning) {
                 state.duration = minutes * 60;
                 if (!state.isAlarmPlaying) state.remaining = minutes * 60;
+                saveState();
             }
             updateDisplay();
             saveSettings();
@@ -796,6 +753,7 @@
             } else {
                 state.remaining = 0;
                 state.isRunning = false;
+                state.lastCompletedTime = state.endTime;
                 state.endTime = null;
                 state.isAlarmPlaying = true;
                 saveState();

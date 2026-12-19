@@ -43,6 +43,17 @@ export function saveWallhavenPool(pool) {
     safeSetItem('nova_wh_pool', JSON.stringify(bounded));
 }
 
+export function resolveShiftedNextIndex(pool, anchorPath, fallbackIdx, matcher) {
+    if (!Array.isArray(pool) || pool.length === 0) return 0;
+    if (anchorPath) {
+        const shiftedIdx = pool.findIndex(item => matcher(item.path, anchorPath));
+        if (shiftedIdx !== -1) {
+            return shiftedIdx + 1 < pool.length ? shiftedIdx + 1 : 0;
+        }
+    }
+    return fallbackIdx >= 0 && fallbackIdx < pool.length ? fallbackIdx : 0;
+}
+
 export function buildWallhavenUrl(page = 1) {
     const settings = state.settings;
     const params = new URLSearchParams();

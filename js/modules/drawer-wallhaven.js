@@ -1,7 +1,7 @@
 import state, { emit } from './state.js';
 import { storage } from './storage.js';
 import { isSameWallpaper, getCurrentScreenWallpaperUrl, loadBackground } from './background.js';
-import { getWallhavenPool, fetchWallhavenBatch, resetWallhavenSession, doFetchWallhaven } from './wallhaven.js';
+import { getWallhavenPool, fetchWallhavenBatch, resetWallhavenSession, doFetchWallhaven, resolveShiftedNextIndex } from './wallhaven.js';
 import { updatePrevButtonState, updatePreviewHighlight, updateActiveWallpaperCard } from './drawer-card.js';
 import { renderLocalPreviews } from './drawer-local.js';
 
@@ -221,6 +221,7 @@ export async function changeWallhavenPreviewOffset(delta) {
 
         if (delta > 0) {
             if (targetOffset + 10 > pool.length && (total === 0 || pool.length < total)) {
+                const anchorPath = pool[Math.min(pool.length - 1, currentOffset + 9)]?.path || null;
                 const btnNext = document.getElementById('b_next_wh_preview');
                 if (btnNext) btnNext.style.opacity = '0.5';
 
@@ -228,9 +229,8 @@ export async function changeWallhavenPreviewOffset(delta) {
                 pool = getWallhavenPool();
 
                 if (btnNext) btnNext.style.opacity = '1';
-            }
-
-            if (targetOffset >= pool.length) {
+                targetOffset = resolveShiftedNextIndex(pool, anchorPath, targetOffset, isSameWallpaper);
+            } else if (targetOffset >= pool.length) {
                 targetOffset = 0;
             }
         } else if (delta < 0) {
@@ -311,6 +311,19 @@ export function updateWallhavenCategoryChips() {
     emit('color:update');
 }
 
+export async function reloadWallhavenCatalog({ syncChips = false, save = true } = {}) {
+    resetWallhavenSession();
+    state.currentWhOffset = 0;
+    const grid = document.getElementById('wallhaven-preview-grid');
+    if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
+    const countBadge = document.getElementById('v_wallhaven_preview_count');
+    if (countBadge) countBadge.textContent = '...';
+    if (save) await storage.setSettings(state.settings);
+    if (syncChips) updateWallhavenCategoryChips();
+    await doFetchWallhaven(1);
+    renderWallhavenPreviews(0);
+}
+
 export async function submitDrawerQuery() {
     const drawerQueryInput = document.getElementById('i_drawer_query');
     const btnDrawerQueryClear = document.getElementById('b_drawer_query_clear');
@@ -320,16 +333,7 @@ export async function submitDrawerQuery() {
     state.settings.wallhavenMode = 'search';
     state.settings.wallhavenQuery = q;
     if (btnDrawerQueryClear) btnDrawerQueryClear.classList.remove('hidden');
-    resetWallhavenSession();
-    state.currentWhOffset = 0;
-    const grid = document.getElementById('wallhaven-preview-grid');
-    if (grid) grid.innerHTML = '<div class="wh-preview-empty">Loading...</div>';
-    const countBadge = document.getElementById('v_wallhaven_preview_count');
-    if (countBadge) countBadge.textContent = '...';
-    await storage.setSettings(state.settings);
-    updateWallhavenCategoryChips();
-    await doFetchWallhaven(1);
-    renderWallhavenPreviews(0);
+    await reloadWallhavenCatalog({ syncChips: true });
 }
 
 export async function searchWallhavenTag(tagName) {

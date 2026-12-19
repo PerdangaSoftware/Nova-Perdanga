@@ -4,8 +4,14 @@ import { deflateRawSync } from 'node:zlib';
 
 import { crc32, createZip, parseZip } from '../js/modules/utils.js';
 import { formatUrl } from '../js/modules/shortcuts.js';
-import { sanitizeImportedSettings } from '../js/modules/gallery.js';
+import {
+    sanitizeImportedSettings,
+    sanitizeImportedTimerSettings,
+    sanitizeImportedTimerState
+} from '../js/modules/gallery.js';
+import { trackLocalSettingsWrite, consumeLocalSettingsEcho, classifySettingsDiff } from '../js/modules/storage.js';
 import { isSameWallpaper } from '../js/modules/background.js';
+import { resolveShiftedNextIndex } from '../js/modules/wallhaven.js';
 import {
     parseWeatherCondition,
     parseMetNorwaySymbol,
@@ -177,4 +183,82 @@ test('weather parsers and formatters handle edge cases', () => {
 
     assert.equal(formatTemperature(-0.2, false), '0°C');
     assert.equal(formatTemperature(72.4, true), '72°F');
+});
+
+test('storage echo filter ignores own recent writes and passes external updates', () => {
+    const payload = { bgBlur: 8, engine: 'ddg' };
+    trackLocalSettingsWrite(payload, 1000);
+    assert.equal(consumeLocalSettingsEcho({ bgBlur: 8, engine: 'ddg' }, 1050), true);
+    assert.equal(consumeLocalSettingsEcho({ bgBlur: 8, engine: 'ddg' }, 1060), false);
+
+    trackLocalSettingsWrite({ bgBlur: 12 }, 2000);
+    assert.equal(consumeLocalSettingsEcho({ bgBlur: 15 }, 2010), false);
+    assert.equal(consumeLocalSettingsEcho({ bgBlur: 12 }, 5000), false);
+});
+
+test('timer import sanitizers clamp bounds and reset active alarm state', () => {
+    const ts = sanitizeImportedTimerSettings({
+        timerEnabled: 0,
+        timerDuration: 'bad',
+        timerSoundEnabled: true,
+        timerSoundVolume: 500
+    });
+    assert.deepEqual(ts, {
+        timerEnabled: false,
+        timerDuration: 600,
+        timerSoundEnabled: true,
+        timerSoundVolume: 100
+    });
+
+    const st = sanitizeImportedTimerState({
+        isRunning: true,
+        endTime: Date.now() + 99999,
+        duration: 999999,
+        remaining: -10,
+        isExpanded: 1,
+        buttonPos: { x: 'oops', y: -50 },
+        widgetPos: { x: 120, y: 240 },
+        isAlarmPlaying: true
+    });
+    assert.deepEqual(st, {
+        isRunning: false,
+        endTime: null,
+        remaining: 0,
+        duration: 10800,
+        isExpanded: true,
+        buttonPos: { x: 20, y: 0 },
+        widgetPos: { x: 120, y: 240 },
+        lastCompletedTime: 0,
+        isAlarmPlaying: false
+    });
+});
+
+test('resolveShiftedNextIndex lands on new items after capped pool trim and wraps at end', () => {
+    const makeItem = (i) => ({ path: `https://w.wallhaven.cc/full/aa/wallhaven-aa${String(i).padStart(4, '0')}.jpg` });
+    const shiftedPool = Array.from({ length: 200 }, (_, i) => makeItem(i + 24));
+    const anchor = makeItem(199).path;
+
+    assert.equal(resolveShiftedNextIndex(shiftedPool, anchor, 200, isSameWallpaper), 176);
+
+    const endAnchor = makeItem(223).path;
+    assert.equal(resolveShiftedNextIndex(shiftedPool, endAnchor, 200, isSameWallpaper), 0);
+
+    const uncappedPool = Array.from({ length: 48 }, (_, i) => makeItem(i));
+    assert.equal(resolveShiftedNextIndex(uncappedPool, makeItem(19).path, 20, isSameWallpaper), 20);
+});
+
+test('classifySettingsDiff skips UI and shortcut rerenders on transient wallpaper queue updates', () => {
+    const base = { bgBlur: 4, shortcutsEnabled: true, shortcuts: [{ id: '1', url: 'https://a.com' }], wallhavenQueue: ['a'], selectedLocalBg: '1' };
+    assert.deepEqual(
+        classifySettingsDiff(base, { ...base, wallhavenQueue: ['b', 'c'], selectedLocalBg: '2' }),
+        { uiChanged: false, shortcutsChanged: false }
+    );
+    assert.deepEqual(
+        classifySettingsDiff(base, { ...base, bgBlur: 10 }),
+        { uiChanged: true, shortcutsChanged: false }
+    );
+    assert.deepEqual(
+        classifySettingsDiff(base, { ...base, shortcuts: [{ id: '1', url: 'https://b.com' }] }),
+        { uiChanged: true, shortcutsChanged: true }
+    );
 });

@@ -2,7 +2,7 @@ import state, { emit } from './state.js';
 import { storage, idb } from './storage.js';
 import { extractPalette, applyPalette } from './utils.js';
 import BackgroundPreloader from './preloader.js';
-import { fetchWallhavenBatch, getWallhavenPool, doFetchWallhaven } from './wallhaven.js';
+import { fetchWallhavenBatch, getWallhavenPool, doFetchWallhaven, resolveShiftedNextIndex } from './wallhaven.js';
 
 export function isSameWallpaper(url1, url2) {
     if (!url1 || !url2) return false;
@@ -72,19 +72,18 @@ export function preloadAdjacentWallhavenWallpapers(pool, currentIdx, currentUrl)
 export async function preCalculateNextBackground() {
     try {
         const settings = state.settings;
-        const gallery = await storage.getGallery();
         let nextThumbUrl = "";
         let nextPaletteSource = "";
 
-        if (settings.bgType === 'local' && gallery.length === 0) {
-            localStorage.removeItem('nova_startup_bg');
-            localStorage.removeItem('nova_startup_bg_id');
-            localStorage.removeItem('nova_local_slice_cache');
-            localStorage.setItem('nova_gallery_count', '0');
-            return;
-        }
-
-        if (settings.bgType === 'local' && gallery.length > 0) {
+        if (settings.bgType === 'local') {
+            const gallery = await storage.getGallery();
+            if (gallery.length === 0) {
+                localStorage.removeItem('nova_startup_bg');
+                localStorage.removeItem('nova_startup_bg_id');
+                localStorage.removeItem('nova_local_slice_cache');
+                localStorage.setItem('nova_gallery_count', '0');
+                return;
+            }
             let currentIndex = gallery.findIndex(i => i.id === settings.selectedLocalBg);
             if (currentIndex === -1) currentIndex = 0;
             
@@ -168,6 +167,8 @@ export async function applyBackground(originalUrl, objectUrl = null, posY = 50, 
     const nextEl = document.getElementById(`bg-${nextBg}`);
     if (!currentEl || !nextEl) return;
 
+    preCalculateNextBackground();
+
     const executeSwap = () => {
         if (currentSeq !== state.bgSwitchSeq) return;
 
@@ -194,8 +195,6 @@ export async function applyBackground(originalUrl, objectUrl = null, posY = 50, 
             }, settings.bgFade + 100);
         }
         state.activeObjectUrl = objectUrl;
-
-        preCalculateNextBackground(); 
     };
 
     const img = new Image();
@@ -268,12 +267,11 @@ export async function switchToNextWallpaper() {
         } else {
             nextIdx = currentIdx + 1;
             if (nextIdx >= pool.length) {
+                const anchorPath = pool[currentIdx]?.path || current;
                 await doFetchWallhaven();
                 pool = getWallhavenPool();
-                if (nextIdx >= pool.length) {
-                    nextIdx = 0;
-                }
-            } else if (nextIdx + 4 >= pool.length) {
+                nextIdx = resolveShiftedNextIndex(pool, anchorPath, nextIdx, isSameWallpaper);
+            } else if (nextIdx + 12 >= pool.length) {
                 fetchWallhavenBatch();
             }
         }
@@ -440,12 +438,17 @@ export async function evaluateFrequencyAdvance(isStartup) {
     }
 }
 
+let pendingBgReload = false;
+
 export async function loadBackground(forceNext = false, isStartup = false) {
     if (forceNext) {
         await switchToNextWallpaper();
         return;
     }
-    if (state.isLoadingBg) return;
+    if (state.isLoadingBg) {
+        pendingBgReload = true;
+        return;
+    }
     state.isLoadingBg = true;
 
     const settings = state.settings;
@@ -548,7 +551,7 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                 }
             }
 
-            if (pool.length > 0 && poolIdx + 5 >= pool.length) {
+            if (pool.length > 0 && poolIdx + 12 >= pool.length) {
                 fetchWallhavenBatch();
             }
 
@@ -606,5 +609,9 @@ export async function loadBackground(forceNext = false, isStartup = false) {
         state.isLoadingBg = false;
         const btnRefresh = document.getElementById('b_refresh_bg');
         if (btnRefresh) btnRefresh.style.opacity = "1";
+        if (pendingBgReload) {
+            pendingBgReload = false;
+            loadBackground(false, false);
+        }
     }
 }

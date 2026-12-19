@@ -1,4 +1,4 @@
-import { hydrateUI, initClock } from './modules/clock.js';
+import { initClock } from './modules/clock.js';
 import { initSettings, initStorageSync } from './modules/storage.js';
 import { updateWeather } from './modules/weather.js';
 import { initGallery } from './modules/gallery.js';
@@ -19,7 +19,6 @@ if (localStorage.getItem('nova_zen_mode') === '1') {
     document.body.classList.add('zen-mode');
 }
 
-hydrateUI();
 applySettingsToDOM();
 hydrateDrawerHeader();
 

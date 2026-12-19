@@ -228,6 +228,10 @@
         }
     } else {
         if (btnDrawerSave) btnDrawerSave.textContent = '★ Save';
+        const drawerQueryInput = document.getElementById('i_drawer_query');
+        const btnDrawerQueryClear = document.getElementById('b_drawer_query_clear');
+        if (drawerQueryInput && s.wallhavenQuery) drawerQueryInput.value = s.wallhavenQuery;
+        if (btnDrawerQueryClear) btnDrawerQueryClear.classList.toggle('hidden', !s.wallhavenQuery);
         if (tabWallhaven) {
             tabWallhaven.classList.add('active');
             tabWallhaven.setAttribute('aria-selected', 'true');
@@ -243,7 +247,9 @@
         } catch {}
         let whOffset = parseInt(localStorage.getItem('nova_wh_preview_offset') || '0');
         const whTotal = parseInt(localStorage.getItem('nova_wh_total') || '0');
-        const currentActive = localStorage.getItem('nova_startup_bg_wh_url') || localStorage.getItem('nova_active_wh_url') || localStorage.getItem('nova_startup_bg');
+        const currentActive = s.bgFrequency === 'every_tab'
+            ? (localStorage.getItem('nova_startup_bg_wh_url') || localStorage.getItem('nova_active_wh_url') || localStorage.getItem('nova_startup_bg'))
+            : (localStorage.getItem('nova_active_wh_url') || localStorage.getItem('nova_startup_bg_wh_url') || localStorage.getItem('nova_startup_bg'));
 
         if (currentActive && pool.length > 0) {
             const activeIdx = pool.findIndex(item => item.path === currentActive || (item.path && currentActive && item.path.split('/').pop() === currentActive.split('/').pop()));
@@ -296,7 +302,7 @@
         }
 
         if (activeCard) {
-            const currentUrl = localStorage.getItem('nova_startup_bg_wh_url') || localStorage.getItem('nova_active_wh_url') || localStorage.getItem('nova_startup_bg');
+            const currentUrl = currentActive;
             if (currentUrl) {
                 activeCard.classList.remove('hidden');
                 const titleEl = activeCard.querySelector('.active-card-title');
@@ -382,29 +388,25 @@
         const clockEl = document.getElementById('clock');
         const dateEl = document.getElementById('date');
         if (s.timeEnabled === false) {
-            if (timeEl) timeEl.style.display = 'none';
+            if (timeEl) timeEl.classList.add('hidden');
         } else if (clockEl) {
             const now = new Date();
-            let h = now.getHours();
-            const m = String(now.getMinutes()).padStart(2, '0');
-            if (s.time12h) {
-                h = h % 12 || 12;
-            }
-            let timeStr = `${String(h).padStart(2, '0')}:${m}`;
-            if (s.timeSeconds) {
-                timeStr += `:${String(now.getSeconds()).padStart(2, '0')}`;
-            }
-            clockEl.textContent = timeStr;
+            clockEl.textContent = new Intl.DateTimeFormat([], {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: s.timeSeconds ? '2-digit' : undefined,
+                hour12: Boolean(s.time12h)
+            }).format(now);
         }
         if (s.dateEnabled === false) {
-            if (dateEl) dateEl.style.display = 'none';
+            if (dateEl) dateEl.classList.add('hidden');
         } else if (dateEl) {
             const now = new Date();
             dateEl.textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
         }
         const greetEl = document.getElementById('greeting');
         if (s.greetingsEnabled === false) {
-            if (greetEl) greetEl.style.display = 'none';
+            if (greetEl) greetEl.classList.add('hidden');
         } else if (greetEl) {
             const hour = new Date().getHours();
             let greetText = 'Good evening';
@@ -417,7 +419,7 @@
     try {
         const wEl = document.getElementById('weather');
         if (s.weatherEnabled === false) {
-            if (wEl) wEl.style.display = 'none';
+            if (wEl) wEl.classList.add('hidden');
         } else if (wEl) {
             const rawWeather = localStorage.getItem('nova_weather_cache');
             if (rawWeather) {
