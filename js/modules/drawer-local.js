@@ -8,6 +8,7 @@ export async function syncLocalPreviewWithCurrentBackground() {
 }
 
 export async function renderLocalPreviews(explicitOffset = null) {
+    const drawer = document.getElementById('wallhaven-preview-drawer');
     const grid = document.getElementById('wallhaven-preview-grid');
     const countBadge = document.getElementById('v_wallhaven_preview_count');
     const launcherBadge = document.getElementById('v_wallhaven_preview_count_badge');
@@ -16,12 +17,8 @@ export async function renderLocalPreviews(explicitOffset = null) {
     const btnNext = document.getElementById('b_next_wh_preview');
     const tabWh = document.getElementById('b_drawer_tab_wallhaven');
     const tabLocal = document.getElementById('b_drawer_tab_local');
-    const uploadCard = document.getElementById('drawer-local-upload-card');
-    const btnDrawerSave = document.getElementById('b_drawer_save');
-    const searchBar = document.getElementById('drawer-search-bar');
-    const filterToggle = document.getElementById('b_drawer_filter_toggle');
-    const quickFilters = document.getElementById('drawer-quick-filters');
 
+    if (drawer) drawer.dataset.tab = 'local';
     if (tabWh) {
         tabWh.classList.remove('active');
         tabWh.setAttribute('aria-selected', 'false');
@@ -31,15 +28,6 @@ export async function renderLocalPreviews(explicitOffset = null) {
         tabLocal.setAttribute('aria-selected', 'true');
     }
     if (drawerMode) drawerMode.textContent = 'Local Files';
-    if (uploadCard) uploadCard.classList.remove('hidden');
-    const localActions = document.getElementById('drawer-local-actions');
-    if (localActions) localActions.classList.remove('hidden');
-    const whDetailsCard = document.getElementById('drawer-wh-details-card');
-    if (whDetailsCard) whDetailsCard.classList.add('hidden');
-    if (btnDrawerSave) btnDrawerSave.classList.add('hidden');
-    if (searchBar) searchBar.classList.add('hidden');
-    if (filterToggle) filterToggle.classList.add('hidden');
-    if (quickFilters) quickFilters.classList.add('hidden');
 
     const gallery = await storage.getGallery();
     localStorage.setItem('nova_gallery_count', String(gallery.length));

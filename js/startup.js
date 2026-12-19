@@ -54,8 +54,6 @@
         if (!s.shortcutsEnabled) hideCss += 'html:not(.ready) #shortcuts-bar, html:not(.ready) #shortcuts-position-wrapper, html:not(.ready) #shortcuts-size-wrapper { display: none !important; }\n';
         if (s.bgType === 'local') {
             hideCss += 'html:not(.ready) #local-order-wrapper { display: flex !important; }\n';
-            hideCss += 'html:not(.ready) #drawer-search-bar, html:not(.ready) #b_drawer_filter_toggle, html:not(.ready) #drawer-quick-filters, html:not(.ready) #b_drawer_save, html:not(.ready) #drawer-wh-details-card { display: none !important; }\n';
-            hideCss += 'html:not(.ready) #drawer-local-upload-card, html:not(.ready) #drawer-local-actions, html:not(.ready) #drawer-local-pos-card { display: block !important; }\n';
             const localTotal = parseInt(localStorage.getItem('nova_gallery_count') || '0');
             const localOffset = parseInt(localStorage.getItem('nova_local_preview_offset') || '0');
             if (localTotal > 0) {

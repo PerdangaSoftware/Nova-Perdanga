@@ -67,17 +67,33 @@ html.init-settings-open.init-drawer-open #show-settings {
     right: 780px !important;
     transition: none !important;
 }
-html.init-bg-local:not(.ready) #drawer-search-bar,
-html.init-bg-local:not(.ready) #b_drawer_filter_toggle,
-html.init-bg-local:not(.ready) #drawer-quick-filters,
-html.init-bg-local:not(.ready) #b_drawer_save,
-html.init-bg-local:not(.ready) #drawer-wh-details-card {
+html.init-bg-local:not(.ready) #wallhaven-preview-drawer :is(
+    #drawer-search-bar,
+    #b_drawer_filter_toggle,
+    #drawer-quick-filters,
+    #b_drawer_save,
+    #drawer-wh-details-card
+),
+#wallhaven-preview-drawer[data-tab="local"] :is(
+    #drawer-search-bar,
+    #b_drawer_filter_toggle,
+    #drawer-quick-filters,
+    #b_drawer_save,
+    #drawer-wh-details-card
+) {
     display: none !important;
 }
-html.init-bg-local:not(.ready) #drawer-local-upload-card,
-html.init-bg-local:not(.ready) #drawer-local-actions,
-html.init-bg-local:not(.ready) #drawer-local-pos-card {
-    display: block !important;
+html:not(.init-bg-local) #wallhaven-preview-drawer[data-tab="wallhaven"] :is(
+    #drawer-local-upload-card,
+    #drawer-local-actions,
+    #drawer-local-pos-card
+),
+html.ready #wallhaven-preview-drawer[data-tab="wallhaven"] :is(
+    #drawer-local-upload-card,
+    #drawer-local-actions,
+    #drawer-local-pos-card
+) {
+    display: none !important;
 }
 
 .wh-drawer-header {

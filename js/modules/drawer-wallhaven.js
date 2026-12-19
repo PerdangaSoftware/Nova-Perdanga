@@ -78,6 +78,7 @@ export function syncPreviewWithCurrentBackground(currentUrl = null, forceJump = 
 }
 
 export function renderWallhavenPreviews(explicitOffset = null) {
+    const drawer = document.getElementById('wallhaven-preview-drawer');
     const grid = document.getElementById('wallhaven-preview-grid');
     const countBadge = document.getElementById('v_wallhaven_preview_count');
     const launcherBadge = document.getElementById('v_wallhaven_preview_count_badge');
@@ -86,13 +87,11 @@ export function renderWallhavenPreviews(explicitOffset = null) {
     const btnNext = document.getElementById('b_next_wh_preview');
     const tabWh = document.getElementById('b_drawer_tab_wallhaven');
     const tabLocal = document.getElementById('b_drawer_tab_local');
-    const uploadCard = document.getElementById('drawer-local-upload-card');
     const btnDrawerSave = document.getElementById('b_drawer_save');
-    const searchBar = document.getElementById('drawer-search-bar');
-    const filterToggle = document.getElementById('b_drawer_filter_toggle');
     const drawerQueryInput = document.getElementById('i_drawer_query');
     const btnDrawerQueryClear = document.getElementById('b_drawer_query_clear');
 
+    if (drawer) drawer.dataset.tab = 'wallhaven';
     if (tabWh) {
         tabWh.classList.add('active');
         tabWh.setAttribute('aria-selected', 'true');
@@ -101,19 +100,7 @@ export function renderWallhavenPreviews(explicitOffset = null) {
         tabLocal.classList.remove('active');
         tabLocal.setAttribute('aria-selected', 'false');
     }
-    if (uploadCard) uploadCard.classList.add('hidden');
-    const localActions = document.getElementById('drawer-local-actions');
-    if (localActions) localActions.classList.add('hidden');
-    const localPosCard = document.getElementById('drawer-local-pos-card');
-    if (localPosCard) localPosCard.classList.add('hidden');
-    const whDetailsCard = document.getElementById('drawer-wh-details-card');
-    if (whDetailsCard) whDetailsCard.classList.remove('hidden');
-    if (btnDrawerSave) {
-        btnDrawerSave.classList.remove('hidden');
-        btnDrawerSave.innerHTML = '★ Save';
-    }
-    if (searchBar) searchBar.classList.remove('hidden');
-    if (filterToggle) filterToggle.classList.remove('hidden');
+    if (btnDrawerSave) btnDrawerSave.textContent = '★ Save';
     if (drawerQueryInput && document.activeElement !== drawerQueryInput) {
         drawerQueryInput.value = state.settings.wallhavenQuery || '';
     }

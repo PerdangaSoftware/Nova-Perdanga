@@ -102,10 +102,6 @@ export async function updateActiveWallpaperCard() {
     if (isLocal) {
         const gallery = await storage.getGallery();
         const current = gallery.find(img => img.id === state.settings.selectedLocalBg) || gallery[0];
-        const whDetailsCard = document.getElementById('drawer-wh-details-card');
-        if (whDetailsCard) whDetailsCard.classList.add('hidden');
-        const localPosCard = document.getElementById('drawer-local-pos-card');
-        if (localPosCard) localPosCard.classList.remove('hidden');
         const btnWhDownload = document.getElementById('b_drawer_wh_download');
         if (btnWhDownload) btnWhDownload.classList.remove('hidden');
         if (!current) {
@@ -188,8 +184,6 @@ export async function updateActiveWallpaperCard() {
         }
         if (posBadge) posBadge.textContent = `${curPos}%`;
     } else {
-        const localPosCard = document.getElementById('drawer-local-pos-card');
-        if (localPosCard) localPosCard.classList.add('hidden');
         const currentUrl = state.currentActiveWallhavenUrl || getCurrentScreenWallpaperUrl();
         const whDetailsCard = document.getElementById('drawer-wh-details-card');
         if (!currentUrl) {

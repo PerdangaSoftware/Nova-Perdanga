@@ -432,7 +432,7 @@
         </div>
     </aside>
 
-    <aside id="wallhaven-preview-drawer" aria-label="Wallpaper catalog">
+    <aside id="wallhaven-preview-drawer" data-tab="wallhaven" aria-label="Wallpaper catalog">
         <div class="wh-drawer-header">
             <div class="wh-drawer-title-group">
                 <div class="drawer-mode-tabs" role="tablist" aria-label="Wallpaper source">
@@ -601,7 +601,7 @@
                     </div>
                 </div>
 
-                <div id="drawer-local-pos-card" class="active-card-pos-section hidden">
+                <div id="drawer-local-pos-card" class="active-card-pos-section">
                     <div class="active-pos-header" id="drawer-local-pos-toggle" role="button" tabindex="0" aria-expanded="true" title="Click to collapse / expand position slider">
                         <div class="active-pos-title-row">
                             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -618,7 +618,7 @@
                 </div>
             </div>
 
-            <div id="drawer-local-upload-card" class="drawer-local-upload-card hidden">
+            <div id="drawer-local-upload-card" class="drawer-local-upload-card">
                 <label for="i_drawer_local_upload" class="drawer-upload-label">
                     <span>+ Upload Wallpaper</span>
                     <small>PNG, JPG, WebP, GIF</small>
@@ -626,7 +626,7 @@
                 <input type="file" id="i_drawer_local_upload" accept="image/*" multiple hidden>
             </div>
 
-            <div id="drawer-local-actions" class="drawer-local-actions hidden">
+            <div id="drawer-local-actions" class="drawer-local-actions">
                 <button type="button" id="b_drawer_download_all_local" class="action-btn drawer-download-all-btn" title="Export all local wallpapers as ZIP">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1"></path>

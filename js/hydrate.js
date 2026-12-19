@@ -113,19 +113,16 @@
     const bgFreqSel = document.getElementById('i_bg_frequency');
     if (bgFreqSel && s.bgFrequency) bgFreqSel.value = s.bgFrequency;
 
+    const drawerEl = document.getElementById('wallhaven-preview-drawer');
     const countBadge = document.getElementById('v_wallhaven_preview_count');
     const launcherBadge = document.getElementById('v_wallhaven_preview_count_badge');
     const drawerMode = document.getElementById('v_wallhaven_drawer_mode');
     const tabWallhaven = document.getElementById('b_drawer_tab_wallhaven');
     const tabLocal = document.getElementById('b_drawer_tab_local');
-    const searchBar = document.getElementById('drawer-search-bar');
-    const filterToggle = document.getElementById('b_drawer_filter_toggle');
-    const quickFilters = document.getElementById('drawer-quick-filters');
     const btnDrawerSave = document.getElementById('b_drawer_save');
     const btnPrev = document.getElementById('b_prev_wh_preview');
     const btnNext = document.getElementById('b_next_wh_preview');
     const activeCard = document.getElementById('drawer-active-card');
-    const uploadCard = document.getElementById('drawer-local-upload-card');
     const grid = document.getElementById('wallhaven-preview-grid');
 
     const applyCollapseHydration = (toggleId, contentId, arrowId, key) => {
@@ -141,11 +138,8 @@
     applyCollapseHydration('wallhaven-color-toggle', 'wallhaven-color-grid', 'wallhaven-color-toggle-arrow', 'nova_wh_color_collapsed');
     applyCollapseHydration('drawer-local-pos-toggle', 'drawer-local-pos-wrap', 'drawer-local-pos-arrow', 'nova_local_pos_collapsed');
 
-    const localActions = document.getElementById('drawer-local-actions');
-    const localPosCard = document.getElementById('drawer-local-pos-card');
-    const whDetailsCard = document.getElementById('drawer-wh-details-card');
-
     const isLocal = s.bgType === 'local';
+    if (drawerEl) drawerEl.dataset.tab = isLocal ? 'local' : 'wallhaven';
     if (isLocal) {
         if (drawerMode) drawerMode.textContent = 'Local Files';
         if (tabWallhaven) {
@@ -156,14 +150,6 @@
             tabLocal.classList.add('active');
             tabLocal.setAttribute('aria-selected', 'true');
         }
-        if (btnDrawerSave) btnDrawerSave.classList.add('hidden');
-        if (searchBar) searchBar.classList.add('hidden');
-        if (filterToggle) filterToggle.classList.add('hidden');
-        if (quickFilters) quickFilters.classList.add('hidden');
-        if (uploadCard) uploadCard.classList.remove('hidden');
-        if (localActions) localActions.classList.remove('hidden');
-        if (localPosCard) localPosCard.classList.remove('hidden');
-        if (whDetailsCard) whDetailsCard.classList.add('hidden');
 
         const localTotal = parseInt(localStorage.getItem('nova_gallery_count') || '0');
         let localOffset = parseInt(localStorage.getItem('nova_local_preview_offset') || '0');
@@ -241,12 +227,7 @@
             }
         }
     } else {
-        if (btnDrawerSave) {
-            btnDrawerSave.classList.remove('hidden');
-            btnDrawerSave.innerHTML = '★ Save';
-        }
-        if (searchBar) searchBar.classList.remove('hidden');
-        if (filterToggle) filterToggle.classList.remove('hidden');
+        if (btnDrawerSave) btnDrawerSave.textContent = '★ Save';
         if (tabWallhaven) {
             tabWallhaven.classList.add('active');
             tabWallhaven.setAttribute('aria-selected', 'true');
@@ -255,10 +236,6 @@
             tabLocal.classList.remove('active');
             tabLocal.setAttribute('aria-selected', 'false');
         }
-        if (uploadCard) uploadCard.classList.add('hidden');
-        if (localActions) localActions.classList.add('hidden');
-        if (localPosCard) localPosCard.classList.add('hidden');
-        if (whDetailsCard) whDetailsCard.classList.remove('hidden');
 
         let pool = [];
         try {
