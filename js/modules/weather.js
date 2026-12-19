@@ -193,37 +193,35 @@ export function parseMetNorwaySymbol(symbolCode) {
     if (code.includes('lightrain')) return { desc: 'Light rain', icon: isDay ? '🌦️' : '🌧️' };
     if (code.includes('rain')) return { desc: 'Rain', icon: '🌧️' };
     if (code.includes('fog')) return { desc: 'Fog', icon: '🌁' };
-    if (code.includes('cloudy')) return { desc: 'Cloudy', icon: '☁️' };
     if (code.includes('partlycloudy')) return { desc: 'Partly cloudy', icon: isDay ? '⛅' : '☁️' };
+    if (code.includes('cloudy')) return { desc: 'Cloudy', icon: '☁️' };
     if (code.includes('fair')) return { desc: 'Fair', icon: isDay ? '🌤️' : '🌙' };
     return { desc: isDay ? 'Clear sky' : 'Clear night', icon: isDay ? '☀️' : '🌙' };
 }
 
-export async function fetchMetNorwayWeather(city, lat, lon, isFahrenheit, timeoutMs = 3500) {
-    let resolvedLat = lat;
-    let resolvedLon = lon;
-    let resolvedCity = city;
-
-    if (city && (resolvedLat == null || resolvedLon == null)) {
-        try {
-            const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`, { signal: AbortSignal.timeout(timeoutMs) });
-            if (geoRes.ok) {
-                const geoData = await geoRes.json();
-                if (geoData.results && geoData.results.length > 0) {
-                    resolvedLat = geoData.results[0].latitude;
-                    resolvedLon = geoData.results[0].longitude;
-                    resolvedCity = geoData.results[0].name;
-                }
-            }
-        } catch {}
+export function parseWttrIsDay(localObsDateTime) {
+    if (typeof localObsDateTime === 'string') {
+        const match = localObsDateTime.match(/(\d{1,2}):\d{2}\s*(AM|PM)?/i);
+        if (match) {
+            let hour = parseInt(match[1], 10);
+            const period = match[2] ? match[2].toUpperCase() : '';
+            if (period === 'PM' && hour < 12) hour += 12;
+            else if (period === 'AM' && hour === 12) hour = 0;
+            return hour >= 6 && hour < 21;
+        }
     }
+    const hour = new Date().getHours();
+    return hour >= 6 && hour < 21;
+}
 
-    if (resolvedLat == null || resolvedLon == null) {
+export async function fetchMetNorwayWeather(city, lat, lon, isFahrenheit, timeoutMs = 3500) {
+    const coords = await resolveCoordinates(city, lat, lon, timeoutMs);
+    if (coords.lat == null || coords.lon == null) {
         throw new Error("Missing coordinates for MET Norway");
     }
 
-    const latParam = Number(resolvedLat).toFixed(4);
-    const lonParam = Number(resolvedLon).toFixed(4);
+    const latParam = Number(coords.lat).toFixed(4);
+    const lonParam = Number(coords.lon).toFixed(4);
     const res = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${latParam}&lon=${lonParam}`, {
         signal: AbortSignal.timeout(timeoutMs)
     });
@@ -244,9 +242,9 @@ export async function fetchMetNorwayWeather(city, lat, lon, isFahrenheit, timeou
         temp: formatTemperature(rawTemp, isFahrenheit),
         desc,
         icon,
-        city: resolvedCity,
-        lat: resolvedLat,
-        lon: resolvedLon
+        city: coords.city,
+        lat: coords.lat,
+        lon: coords.lon
     };
 }
 
@@ -267,8 +265,7 @@ export async function fetchWttrWeather(city, lat, lon, isFahrenheit, timeoutMs =
     const resolvedCity = city || area?.areaName?.[0]?.value || area?.region?.[0]?.value || "";
     const resolvedLat = area?.latitude ? Number(area.latitude) : lat;
     const resolvedLon = area?.longitude ? Number(area.longitude) : lon;
-    const hour = new Date().getHours();
-    const isDay = hour >= 6 && hour < 21;
+    const isDay = parseWttrIsDay(curr.localObsDateTime);
     const condition = parseWeatherCondition(curr.weatherCode, 'wttr', isDay);
     const descText = curr.weatherDesc?.[0]?.value ? curr.weatherDesc[0].value.trim() : condition.desc;
     return {
@@ -384,29 +381,13 @@ export async function fetch7TimerWeather(city, lat, lon, isFahrenheit, timeoutMs
 }
 
 export async function fetchOpenMeteoWeather(city, lat, lon, isFahrenheit, timeoutMs = 3000) {
-    let resolvedLat = lat;
-    let resolvedLon = lon;
-    let resolvedCity = city;
-
-    if (city && (resolvedLat == null || resolvedLon == null)) {
-        const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`, { signal: AbortSignal.timeout(timeoutMs) });
-        if (!geoRes.ok) throw new Error(`geocoding HTTP ${geoRes.status}`);
-        const geoData = await geoRes.json();
-        if (geoData.results && geoData.results.length > 0) {
-            resolvedLat = geoData.results[0].latitude;
-            resolvedLon = geoData.results[0].longitude;
-            resolvedCity = geoData.results[0].name;
-        } else {
-            throw new Error("City not found");
-        }
-    }
-
-    if (resolvedLat == null || resolvedLon == null) {
+    const coords = await resolveCoordinates(city, lat, lon, timeoutMs);
+    if (coords.lat == null || coords.lon == null) {
         throw new Error("Missing coordinates for Open-Meteo");
     }
 
     const unit = isFahrenheit ? '&temperature_unit=fahrenheit' : '';
-    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${resolvedLat}&longitude=${resolvedLon}&current_weather=true${unit}`, { signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current_weather=true${unit}`, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
     const data = await res.json();
     if (!data.current_weather) throw new Error("Open-Meteo empty current_weather");
@@ -418,9 +399,9 @@ export async function fetchOpenMeteoWeather(city, lat, lon, isFahrenheit, timeou
         temp: formatTemperature(data.current_weather.temperature, isFahrenheit),
         desc,
         icon,
-        city: resolvedCity,
-        lat: resolvedLat,
-        lon: resolvedLon
+        city: coords.city,
+        lat: coords.lat,
+        lon: coords.lon
     };
 }
 
@@ -431,64 +412,23 @@ function formatShortDate(date) {
 }
 
 export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeoutMs = 3500) {
-    let resolvedLat = lat;
-    let resolvedLon = lon;
-    let resolvedCity = city;
-
-    if (city && (resolvedLat == null || resolvedLon == null)) {
-        const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`, { signal: AbortSignal.timeout(timeoutMs) });
-        if (!geoRes.ok) throw new Error(`geocoding HTTP ${geoRes.status}`);
-        const geoData = await geoRes.json();
-        if (geoData.results && geoData.results.length > 0) {
-            resolvedLat = geoData.results[0].latitude;
-            resolvedLon = geoData.results[0].longitude;
-            resolvedCity = geoData.results[0].name;
-        } else {
-            throw new Error("City not found");
-        }
-    }
-
-    if (resolvedLat == null || resolvedLon == null) {
+    const coords = await resolveCoordinates(city, lat, lon, timeoutMs);
+    if (coords.lat == null || coords.lon == null) {
         throw new Error("Missing coordinates for Open-Meteo");
     }
 
     const tempUnit = isFahrenheit ? '&temperature_unit=fahrenheit' : '';
-    const windUnit = isFahrenheit ? '&windspeed_unit=mph' : '&windspeed_unit=ms';
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${resolvedLat}&longitude=${resolvedLon}&current_weather=true&hourly=temperature_2m,relativehumidity_2m,weathercode,windspeed_10m&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7${tempUnit}${windUnit}`;
+    const windUnit = isFahrenheit ? '&wind_speed_unit=mph' : '&wind_speed_unit=ms';
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7${tempUnit}${windUnit}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
     const data = await res.json();
 
-    const curr = data.current_weather;
-    if (!curr) throw new Error("Open-Meteo empty current_weather");
+    const curr = data.current;
+    if (!curr) throw new Error("Open-Meteo empty current");
 
     const isDay = curr.is_day !== undefined ? Boolean(curr.is_day) : true;
-    const cond = parseWeatherCondition(curr.weathercode, 'openmeteo', isDay);
-
-    const hourlyList = [];
-    const hourlyTimes = data.hourly?.time || [];
-    const hourlyTemps = data.hourly?.temperature_2m || [];
-    const hourlyCodes = data.hourly?.weathercode || [];
-    const hourlyHumid = data.hourly?.relativehumidity_2m || [];
-
-    const currHourPrefix = curr.time ? curr.time.slice(0, 13) : '';
-    let startIdx = 0;
-    if (currHourPrefix) {
-        const foundIdx = hourlyTimes.findIndex(t => t.slice(0, 13) >= currHourPrefix);
-        if (foundIdx !== -1) startIdx = foundIdx;
-    }
-
-    for (let i = startIdx; i < Math.min(startIdx + 24, hourlyTimes.length); i++) {
-        const hourNum = parseInt(hourlyTimes[i].slice(11, 13), 10);
-        const itemIsDay = hourNum >= 6 && hourNum < 22;
-        const itemCond = parseWeatherCondition(hourlyCodes[i], 'openmeteo', itemIsDay);
-        hourlyList.push({
-            time: i === startIdx ? 'Now' : `${String(hourNum).padStart(2, '0')}:00`,
-            temp: formatTemperature(hourlyTemps[i], isFahrenheit),
-            icon: itemCond.icon,
-            desc: itemCond.desc
-        });
-    }
+    const cond = parseWeatherCondition(curr.weather_code, 'openmeteo', isDay);
 
     const dailyList = [];
     const dailyTimes = data.daily?.time || [];
@@ -513,19 +453,19 @@ export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeo
         });
     }
 
-    const currentHumidityVal = hourlyHumid[startIdx] != null ? `${Math.round(hourlyHumid[startIdx])}%` : '--';
+    const currentHumidityVal = curr.relative_humidity_2m != null ? `${Math.round(curr.relative_humidity_2m)}%` : '--';
     const windSpeedSuffix = isFahrenheit ? ' mph' : ' m/s';
-    const windSpeedVal = curr.windspeed != null ? `${Math.round(curr.windspeed)}${windSpeedSuffix}` : '--';
+    const windSpeedVal = curr.wind_speed_10m != null ? `${Math.round(curr.wind_speed_10m)}${windSpeedSuffix}` : '--';
     const minDayTemp = dailyMin[0] != null ? formatTemperature(dailyMin[0], isFahrenheit) : '--';
     const maxDayTemp = dailyMax[0] != null ? formatTemperature(dailyMax[0], isFahrenheit) : '--';
 
     return {
         provider: 'Open-Meteo',
-        city: resolvedCity || 'Local',
-        lat: resolvedLat,
-        lon: resolvedLon,
+        city: coords.city || 'Local',
+        lat: coords.lat,
+        lon: coords.lon,
         current: {
-            temp: formatTemperature(curr.temperature, isFahrenheit),
+            temp: formatTemperature(curr.temperature_2m, isFahrenheit),
             desc: cond.desc,
             icon: cond.icon,
             wind: windSpeedVal,
@@ -533,36 +473,18 @@ export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeo
             minTemp: minDayTemp,
             maxTemp: maxDayTemp
         },
-        hourly: hourlyList,
         daily: dailyList
     };
 }
 
 export async function fetchMetNorwayDetailed(city, lat, lon, isFahrenheit, timeoutMs = 4000) {
-    let resolvedLat = lat;
-    let resolvedLon = lon;
-    let resolvedCity = city;
-
-    if (city && (resolvedLat == null || resolvedLon == null)) {
-        try {
-            const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`, { signal: AbortSignal.timeout(timeoutMs) });
-            if (geoRes.ok) {
-                const geoData = await geoRes.json();
-                if (geoData.results && geoData.results.length > 0) {
-                    resolvedLat = geoData.results[0].latitude;
-                    resolvedLon = geoData.results[0].longitude;
-                    resolvedCity = geoData.results[0].name;
-                }
-            }
-        } catch {}
-    }
-
-    if (resolvedLat == null || resolvedLon == null) {
+    const coords = await resolveCoordinates(city, lat, lon, timeoutMs);
+    if (coords.lat == null || coords.lon == null) {
         throw new Error("Missing coordinates for MET Norway");
     }
 
-    const latParam = Number(resolvedLat).toFixed(4);
-    const lonParam = Number(resolvedLon).toFixed(4);
+    const latParam = Number(coords.lat).toFixed(4);
+    const lonParam = Number(coords.lon).toFixed(4);
     const res = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${latParam}&lon=${lonParam}`, {
         signal: AbortSignal.timeout(timeoutMs)
     });
@@ -578,25 +500,6 @@ export async function fetchMetNorwayDetailed(city, lat, lon, isFahrenheit, timeo
 
     let rawCurrTemp = currDetails?.air_temperature ?? 0;
     if (isFahrenheit) rawCurrTemp = (rawCurrTemp * 9/5) + 32;
-
-    const hourlyList = [];
-    for (let i = 0; i < Math.min(24, series.length); i++) {
-        const item = series[i];
-        const itemDate = new Date(item.time);
-        const itemDetails = item.data?.instant?.details;
-        const sym = item.data?.next_1_hours?.summary?.symbol_code || item.data?.next_6_hours?.summary?.symbol_code;
-        const itemCond = parseMetNorwaySymbol(sym);
-
-        let t = itemDetails?.air_temperature ?? 0;
-        if (isFahrenheit) t = (t * 9/5) + 32;
-
-        hourlyList.push({
-            time: i === 0 ? 'Now' : `${String(itemDate.getHours()).padStart(2, '0')}:00`,
-            temp: formatTemperature(t, isFahrenheit),
-            icon: itemCond.icon,
-            desc: itemCond.desc
-        });
-    }
 
     const daysMap = new Map();
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -656,9 +559,9 @@ export async function fetchMetNorwayDetailed(city, lat, lon, isFahrenheit, timeo
 
     return {
         provider: 'MET Norway',
-        city: resolvedCity || 'Local',
-        lat: resolvedLat,
-        lon: resolvedLon,
+        city: coords.city || 'Local',
+        lat: coords.lat,
+        lon: coords.lon,
         current: {
             temp: formatTemperature(rawCurrTemp, isFahrenheit),
             desc: currCond.desc,
@@ -668,7 +571,6 @@ export async function fetchMetNorwayDetailed(city, lat, lon, isFahrenheit, timeo
             minTemp: todayEntry ? todayEntry.minTemp : '--',
             maxTemp: todayEntry ? todayEntry.maxTemp : '--'
         },
-        hourly: hourlyList,
         daily: dailyList
     };
 }
@@ -692,33 +594,12 @@ export async function fetchWttrDetailed(city, lat, lon, isFahrenheit, timeoutMs 
     const resolvedLat = area?.latitude ? Number(area.latitude) : lat;
     const resolvedLon = area?.longitude ? Number(area.longitude) : lon;
 
-    const hour = new Date().getHours();
-    const isDay = hour >= 6 && hour < 21;
+    const isDay = parseWttrIsDay(curr.localObsDateTime);
     const cond = parseWeatherCondition(curr.weatherCode, 'wttr', isDay);
     const descText = curr.weatherDesc?.[0]?.value ? curr.weatherDesc[0].value.trim() : cond.desc;
     const rawTemp = isFahrenheit ? curr.temp_F : curr.temp_C;
 
-    const hourlyList = [];
     const weatherDays = data.weather || [];
-    for (const day of weatherDays) {
-        const hourlyArr = day.hourly || [];
-        for (const hItem of hourlyArr) {
-            const hTime = parseInt(hItem.time, 10);
-            const hourVal = Math.floor(hTime / 100);
-            const hIsDay = hourVal >= 6 && hourVal < 21;
-            const hCond = parseWeatherCondition(hItem.weatherCode, 'wttr', hIsDay);
-            const hTemp = isFahrenheit ? hItem.tempF : hItem.tempC;
-            hourlyList.push({
-                time: hourlyList.length === 0 ? 'Now' : `${String(hourVal).padStart(2, '0')}:00`,
-                temp: formatTemperature(hTemp, isFahrenheit),
-                icon: hCond.icon,
-                desc: hCond.desc
-            });
-            if (hourlyList.length >= 24) break;
-        }
-        if (hourlyList.length >= 24) break;
-    }
-
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const dailyList = [];
     for (let i = 0; i < weatherDays.length; i++) {
@@ -759,7 +640,6 @@ export async function fetchWttrDetailed(city, lat, lon, isFahrenheit, timeoutMs 
             minTemp: dailyList[0] ? dailyList[0].minTemp : '--',
             maxTemp: dailyList[0] ? dailyList[0].maxTemp : '--'
         },
-        hourly: hourlyList,
         daily: dailyList
     };
 }
@@ -785,16 +665,6 @@ export async function fetch7TimerDetailed(city, lat, lon, isFahrenheit, timeoutM
     const series = civilData.dataseries;
     if (!Array.isArray(series) || series.length === 0) throw new Error("7Timer empty dataseries");
 
-    const initStr = String(civilData.init || '');
-    let initMs = Date.now();
-    if (/^\d{10}$/.test(initStr)) {
-        const y = Number(initStr.slice(0, 4));
-        const m = Number(initStr.slice(4, 6)) - 1;
-        const d = Number(initStr.slice(6, 8));
-        const h = Number(initStr.slice(8, 10));
-        initMs = Date.UTC(y, m, d, h, 0, 0);
-    }
-
     const curr = series[0];
     let rawCurrTemp = Number(curr.temp2m ?? 0);
     if (isFahrenheit) rawCurrTemp = (rawCurrTemp * 9 / 5) + 32;
@@ -809,21 +679,6 @@ export async function fetch7TimerDetailed(city, lat, lon, isFahrenheit, timeoutM
 
     const rhRaw = curr.rh2m != null ? String(curr.rh2m).trim() : '--';
     const humidityVal = rhRaw === '--' ? '--' : (rhRaw.endsWith('%') ? rhRaw : `${rhRaw}%`);
-
-    const hourlyList = [];
-    for (let i = 0; i < Math.min(8, series.length); i++) {
-        const item = series[i];
-        const itemDate = new Date(initMs + Number(item.timepoint || 0) * 3600 * 1000);
-        let t = Number(item.temp2m ?? 0);
-        if (isFahrenheit) t = (t * 9 / 5) + 32;
-        const itemCond = parse7TimerWeather(item.weather);
-        hourlyList.push({
-            time: i === 0 ? 'Now' : `${String(itemDate.getHours()).padStart(2, '0')}:00`,
-            temp: formatTemperature(t, isFahrenheit),
-            icon: itemCond.icon,
-            desc: itemCond.desc
-        });
-    }
 
     const dailyList = [];
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -874,7 +729,6 @@ export async function fetch7TimerDetailed(city, lat, lon, isFahrenheit, timeoutM
             minTemp: todayEntry ? todayEntry.minTemp : '--',
             maxTemp: todayEntry ? todayEntry.maxTemp : '--'
         },
-        hourly: hourlyList,
         daily: dailyList
     };
 }
@@ -1103,13 +957,15 @@ export async function openWeatherCard(force = false) {
         const serviceUrl = getForecastUrl(data.provider || provider, data.city, data.lat, data.lon);
         renderWeatherCard(data, serviceUrl);
 
-        localStorage.setItem('nova_detailed_weather_cache_v4', JSON.stringify({
-            data,
-            timestamp: Date.now(),
-            cityQuery,
-            unit: settings.weatherUnit,
-            provider
-        }));
+        try {
+            localStorage.setItem('nova_detailed_weather_cache_v4', JSON.stringify({
+                data,
+                timestamp: Date.now(),
+                cityQuery,
+                unit: settings.weatherUnit,
+                provider
+            }));
+        } catch {}
     } catch {
         const descEl = document.getElementById('wc-current-desc');
         if (descEl) descEl.textContent = 'Forecast unavailable';
@@ -1311,19 +1167,21 @@ export async function updateWeather(force = false) {
         domWeather.href = serviceUrl;
         domWeather.classList.remove('hidden');
 
-        localStorage.setItem('nova_weather_cache', JSON.stringify({
-            temp: weatherData.temp,
-            desc: `${weatherData.desc}, ${displayCity}`,
-            icon: weatherData.icon,
-            serviceUrl,
-            city: displayCity,
-            lat: weatherData.lat,
-            lon: weatherData.lon,
-            timestamp: Date.now(),
-            cityQuery,
-            unit: settings.weatherUnit,
-            provider
-        }));
+        try {
+            localStorage.setItem('nova_weather_cache', JSON.stringify({
+                temp: weatherData.temp,
+                desc: `${weatherData.desc}, ${displayCity}`,
+                icon: weatherData.icon,
+                serviceUrl,
+                city: displayCity,
+                lat: weatherData.lat,
+                lon: weatherData.lon,
+                timestamp: Date.now(),
+                cityQuery,
+                unit: settings.weatherUnit,
+                provider
+            }));
+        } catch {}
     } catch {
         if (!localStorage.getItem('nova_weather_cache')) {
             domWeatherDesc.textContent = "Weather offline";

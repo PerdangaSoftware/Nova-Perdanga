@@ -183,9 +183,11 @@ export function initSearch() {
     const fetchSuggestions = async (query) => {
         const trimmedQuery = query.trim();
         if (!trimmedQuery || trimmedQuery.startsWith('!')) return [];
-        
-        if (suggestionCache.has(trimmedQuery)) {
-            return suggestionCache.get(trimmedQuery);
+
+        const engine = state.settings.engine;
+        const cacheKey = `${engine}:${trimmedQuery}`;
+        if (suggestionCache.has(cacheKey)) {
+            return suggestionCache.get(cacheKey);
         }
         
         if (currentAbortController) currentAbortController.abort();
@@ -193,7 +195,6 @@ export function initSearch() {
         const signal = currentAbortController.signal;
         
         try {
-            const engine = state.settings.engine;
             let res, data, results;
             
             if (engine === 'ddg') {
@@ -210,7 +211,7 @@ export function initSearch() {
                 results = (data[1] || []).slice(0, 8);
             }
 
-            suggestionCache.set(trimmedQuery, results);
+            suggestionCache.set(cacheKey, results);
             
             if (suggestionCache.size > 50) {
                 const firstKey = suggestionCache.keys().next().value;

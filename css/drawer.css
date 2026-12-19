@@ -134,23 +134,6 @@ html.ready #wallhaven-preview-drawer[data-tab="wallhaven"] :is(
     color: #fff;
     font-weight: 600;
 }
-.wh-drawer-title-group h2 {
-    font-size: 1.1rem;
-    font-weight: 500;
-    color: #a3a3a3;
-    margin: 0;
-    letter-spacing: 0.5px;
-}
-.badge-mode {
-    font-size: 0.7rem;
-    background: rgba(20, 184, 166, 0.15);
-    color: var(--accent-blue);
-    border: 1px solid rgba(20, 184, 166, 0.35);
-    border-radius: 4px;
-    padding: 2px 7px;
-    font-weight: 500;
-    text-transform: capitalize;
-}
 .wh-drawer-header-actions {
     display: flex;
     align-items: center;
@@ -915,12 +898,6 @@ html.ready #wallhaven-preview-drawer[data-tab="wallhaven"] :is(
     font-size: 0.68rem;
 }
 
-.wh-preview-launcher-card {
-    background: var(--param-bg);
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-    padding: 12px;
-}
 .wh-hub-launcher-card {
     width: 100%;
     display: flex;

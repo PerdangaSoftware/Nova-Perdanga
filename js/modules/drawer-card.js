@@ -2,7 +2,6 @@ import state from './state.js';
 import { storage, idb } from './storage.js';
 import { isSameWallpaper, getCurrentScreenWallpaperUrl, loadBackground } from './background.js';
 import { getWallhavenPool } from './wallhaven.js';
-import { renderGallery } from './gallery.js';
 import { renderLocalPreviews } from './drawer-local.js';
 import { syncPreviewWithActiveWallpaper, updateWallhavenTags } from './drawer-wallhaven.js';
 
@@ -25,12 +24,92 @@ function getViewObjectUrl(id, blob) {
     return url;
 }
 
-window.addEventListener('pagehide', () => {
-    for (const url of viewObjectUrls.values()) {
-        URL.revokeObjectURL(url);
+export function initActiveCardEvents() {
+    window.addEventListener('pagehide', () => {
+        for (const url of viewObjectUrls.values()) {
+            URL.revokeObjectURL(url);
+        }
+        viewObjectUrls.clear();
+    });
+
+    const activeCard = document.getElementById('drawer-active-card');
+    if (activeCard) {
+        activeCard.style.cursor = 'pointer';
+        activeCard.title = 'Jump to active wallpaper';
+        activeCard.addEventListener('click', (e) => {
+            if (e.target.closest('#active-card-view-btn') ||
+                e.target.closest('#active-card-delete-btn') ||
+                e.target.closest('#b_drawer_wh_download') ||
+                e.target.closest('#drawer-wh-details-card') ||
+                e.target.closest('#drawer-local-pos-card')) return;
+            jumpToActiveWallpaper();
+        });
     }
-    viewObjectUrls.clear();
-});
+
+    const viewBtn = document.getElementById('active-card-view-btn');
+    if (viewBtn) {
+        viewBtn.addEventListener('click', async (e) => {
+            if (state.settings.bgType !== 'local') return;
+            e.preventDefault();
+            const gallery = await storage.getGallery();
+            const current = gallery.find(img => img.id === state.settings.selectedLocalBg) || gallery[0];
+            if (!current) return;
+            if (current.type === 'local') {
+                const blob = await idb.get(current.id);
+                if (blob) window.open(getViewObjectUrl(current.id, blob), '_blank', 'noopener');
+            } else if (current.url) {
+                window.open(current.url, '_blank', 'noopener');
+            }
+        });
+    }
+
+    const delBtn = document.getElementById('active-card-delete-btn');
+    if (delBtn) {
+        delBtn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            if (state.settings.bgType !== 'local') return;
+            const g = await storage.getGallery();
+            const current = g.find(img => img.id === state.settings.selectedLocalBg) || g[0];
+            if (!current) return;
+            const removeIdx = g.findIndex(img => img.id === current.id);
+            if (removeIdx === -1) return;
+            const imgToRemove = g[removeIdx];
+            if (imgToRemove && imgToRemove.type === 'local') {
+                await idb.remove(imgToRemove.id);
+                if (viewObjectUrls.has(imgToRemove.id)) {
+                    URL.revokeObjectURL(viewObjectUrls.get(imgToRemove.id));
+                    viewObjectUrls.delete(imgToRemove.id);
+                }
+            }
+            g.splice(removeIdx, 1);
+
+            let curOffset = state.currentLocalOffset !== null
+                ? state.currentLocalOffset
+                : parseInt(localStorage.getItem('nova_local_preview_offset') || '0');
+            if (isNaN(curOffset) || curOffset < 0) curOffset = 0;
+
+            if (g.length === 0) {
+                state.settings.selectedLocalBg = '';
+                curOffset = 0;
+            } else {
+                const newIdx = Math.min(removeIdx, g.length - 1);
+                state.settings.selectedLocalBg = g[newIdx].id;
+                if (curOffset >= g.length) {
+                    curOffset = Math.max(0, Math.floor((g.length - 1) / 10) * 10);
+                }
+            }
+
+            state.currentLocalOffset = curOffset;
+            localStorage.setItem('nova_local_preview_offset', String(curOffset));
+            localStorage.setItem('nova_gallery_count', String(g.length));
+
+            await storage.setGallery(g);
+            await storage.setSettings(state.settings);
+            await renderLocalPreviews(curOffset);
+            if (state.settings.bgType === 'local') await loadBackground(false, false);
+        });
+    }
+}
 
 export function updatePrevButtonState() {
     const btnPrev = document.getElementById('b_drawer_prev_bg');
@@ -86,17 +165,6 @@ export async function updateActiveWallpaperCard() {
     const titleEl = activeCard.querySelector('.active-card-title');
     const pulseBadge = activeCard.querySelector('.active-pulse-badge');
 
-    activeCard.onclick = (e) => {
-        if (e.target.closest('#active-card-view-btn') || 
-            e.target.closest('#active-card-delete-btn') ||
-            e.target.closest('#b_drawer_wh_download') ||
-            e.target.closest('#drawer-wh-details-card') ||
-            e.target.closest('#drawer-local-pos-card')) return;
-        jumpToActiveWallpaper();
-    };
-    activeCard.style.cursor = 'pointer';
-    activeCard.title = 'Jump to active wallpaper';
-
     const isLocal = state.settings.bgType === 'local';
 
     if (isLocal) {
@@ -120,59 +188,9 @@ export async function updateActiveWallpaperCard() {
             if (span) span.textContent = 'View';
             else viewBtn.textContent = 'View';
             viewBtn.href = '#';
-            viewBtn.onclick = async (e) => {
-                e.preventDefault();
-                if (current.type === 'local') {
-                    const blob = await idb.get(current.id);
-                    if (blob) window.open(getViewObjectUrl(current.id, blob), '_blank', 'noopener');
-                } else if (current.url) {
-                    window.open(current.url, '_blank', 'noopener');
-                }
-            };
         }
         if (delBtn) {
             delBtn.classList.remove('hidden');
-            delBtn.onclick = async (e) => {
-                e.preventDefault();
-                let g = await storage.getGallery();
-                const removeIdx = g.findIndex(img => img.id === current.id);
-                if (removeIdx === -1) return;
-                const imgToRemove = g[removeIdx];
-                if (imgToRemove && imgToRemove.type === 'local') {
-                    await idb.remove(imgToRemove.id);
-                    if (viewObjectUrls.has(imgToRemove.id)) {
-                        URL.revokeObjectURL(viewObjectUrls.get(imgToRemove.id));
-                        viewObjectUrls.delete(imgToRemove.id);
-                    }
-                }
-                g.splice(removeIdx, 1);
-
-                let curOffset = state.currentLocalOffset !== null 
-                    ? state.currentLocalOffset 
-                    : parseInt(localStorage.getItem('nova_local_preview_offset') || '0');
-                if (isNaN(curOffset) || curOffset < 0) curOffset = 0;
-
-                if (g.length === 0) {
-                    state.settings.selectedLocalBg = '';
-                    curOffset = 0;
-                } else {
-                    const newIdx = Math.min(removeIdx, g.length - 1);
-                    state.settings.selectedLocalBg = g[newIdx].id;
-                    if (curOffset >= g.length) {
-                        curOffset = Math.max(0, Math.floor((g.length - 1) / 10) * 10);
-                    }
-                }
-
-                state.currentLocalOffset = curOffset;
-                localStorage.setItem('nova_local_preview_offset', String(curOffset));
-                localStorage.setItem('nova_gallery_count', String(g.length));
-
-                await storage.setGallery(g);
-                await storage.setSettings(state.settings);
-                renderGallery();
-                await renderLocalPreviews(curOffset);
-                if (state.settings.bgType === 'local') await loadBackground(false, false);
-            };
         }
         const posInput = document.getElementById('i_drawer_local_pos');
         const posBadge = document.getElementById('drawer-v-local-pos');
@@ -242,7 +260,6 @@ export async function updateActiveWallpaperCard() {
             if (span) span.textContent = 'Original';
             else viewBtn.textContent = 'Original';
             viewBtn.href = currentUrl;
-            viewBtn.onclick = null;
         }
         if (delBtn) {
             delBtn.classList.add('hidden');

@@ -67,17 +67,6 @@ function getInitialSettings() {
                 return s;
             }
         }
-        const cached = localStorage.getItem('nova_settings_cache');
-        if (cached) {
-            const s = { ...defaultSettings, ...JSON.parse(cached) };
-            if (!validEngines.includes(s.engine)) s.engine = 'google';
-            if (!['sequential', 'random'].includes(s.localOrder)) s.localOrder = 'sequential';
-            if (s.shortcutsEnabled === undefined) s.shortcutsEnabled = false;
-            if (!['bottom', 'top'].includes(s.shortcutsPosition)) s.shortcutsPosition = 'bottom';
-            if (!['small', 'medium', 'large'].includes(s.shortcutsSize)) s.shortcutsSize = 'medium';
-            if (!Array.isArray(s.shortcuts)) s.shortcuts = structuredClone(defaultSettings.shortcuts);
-            return s;
-        }
     } catch {}
     return { ...defaultSettings };
 }
@@ -87,13 +76,13 @@ const state = {
     activeBg: 1,
     activeObjectUrl: null,
     isLoadingBg: false,
-    currentActiveWallhavenUrl: localStorage.getItem('nova_active_wh_url') || localStorage.getItem('nova_startup_bg') || '',
+    currentActiveWallhavenUrl: (typeof localStorage !== 'undefined' ? (localStorage.getItem('nova_active_wh_url') || localStorage.getItem('nova_startup_bg') || '') : ''),
     activeDrawerTab: (getInitialSettings().bgType === 'local') ? 'local' : 'wallhaven',
     currentLocalOffset: null,
     currentWhOffset: null,
     bgSwitchSeq: 0,
     isPagingPreview: false,
-    rootStyle: document.documentElement.style
+    rootStyle: typeof document !== 'undefined' ? document.documentElement.style : null
 };
 
 const bus = new EventTarget();
@@ -104,10 +93,6 @@ export function emit(eventName, detail = {}) {
 
 export function on(eventName, callback) {
     bus.addEventListener(eventName, (e) => callback(e.detail));
-}
-
-export function getState() {
-    return state;
 }
 
 export default state;

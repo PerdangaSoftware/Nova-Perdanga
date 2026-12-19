@@ -185,10 +185,10 @@ export async function applyBackground(originalUrl, objectUrl = null, posY = 50, 
             localStorage.setItem('nova_active_wh_url', originalUrl);
         }
 
-        if (state.activeObjectUrl && state.activeObjectUrl !== objectUrl && !state.activeObjectUrl.startsWith('data:')) {
+        if (state.activeObjectUrl && state.activeObjectUrl !== objectUrl && !state.activeObjectUrl.startsWith('data:') && !BackgroundPreloader.ownsUrl(state.activeObjectUrl)) {
             const urlToRevoke = state.activeObjectUrl;
             setTimeout(() => {
-                if (urlToRevoke !== state.activeObjectUrl) {
+                if (urlToRevoke !== state.activeObjectUrl && !BackgroundPreloader.ownsUrl(urlToRevoke)) {
                     URL.revokeObjectURL(urlToRevoke);
                 }
             }, settings.bgFade + 100);
@@ -493,7 +493,6 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                         }
                         preCalculateNextBackground();
                         preloadAdjacentLocalWallpapers(gallery, img.id);
-                        emit('gallery:updated', { gallery });
                         emit('preview:sync', { currentUrl: img.id });
                         return; 
                     }
@@ -505,15 +504,9 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                     }
                 }
 
-                const cached = await BackgroundPreloader.get(img.id);
+                const cached = await BackgroundPreloader.get(img.id) || await BackgroundPreloader.preloadLocal(img.id);
                 if (cached && cached.objectUrl) {
                     newObjectUrl = cached.objectUrl;
-                } else {
-                    const blob = await idb.get(img.id);
-                    if (blob) {
-                        newObjectUrl = URL.createObjectURL(blob);
-                        BackgroundPreloader.preloadLocal(img.id, blob);
-                    }
                 }
                 applyBackground(originalUrl, newObjectUrl, posY);
                 preloadAdjacentLocalWallpapers(gallery, img.id);
@@ -581,7 +574,6 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                     }
                     preCalculateNextBackground();
                     preloadAdjacentWallhavenWallpapers(pool, poolIdx, currentUrl);
-                    emit('gallery:updated');
                     emit('preview:sync', { currentUrl });
                     return; 
                 }
@@ -609,7 +601,6 @@ export async function loadBackground(forceNext = false, isStartup = false) {
             preloadAdjacentWallhavenWallpapers(pool, poolIdx, currentUrl);
         }
         
-        emit('gallery:updated');
         emit('preview:sync', { currentUrl: settings.bgType === 'local' ? settings.selectedLocalBg : currentUrl });
     } finally {
         state.isLoadingBg = false;

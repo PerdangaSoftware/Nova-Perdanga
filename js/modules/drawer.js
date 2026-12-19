@@ -2,10 +2,9 @@ import state, { emit, on } from './state.js';
 import { storage, saveSnapshot } from './storage.js';
 import { isSameWallpaper, getCurrentScreenWallpaperUrl, loadBackground, switchToNextWallpaper, switchToPrevWallpaper, preCalculateNextBackground } from './background.js';
 import { getWallhavenPool, fetchWallhavenBatch, resetWallhavenSession, doFetchWallhaven, saveCurrentWallhaven } from './wallhaven.js';
-import { renderGallery } from './gallery.js';
-import { updatePrevButtonState, updatePreviewHighlight, jumpToActiveWallpaper, updateActiveWallpaperCard, hydrateDrawerHeader, downloadCurrentWallhaven } from './drawer-card.js';
-import { syncLocalPreviewWithCurrentBackground, renderLocalPreviews } from './drawer-local.js';
-import { syncPreviewWithActiveWallpaper, syncPreviewWithCurrentBackground, renderWallhavenPreviews, changeWallhavenPreviewOffset, selectWallhavenPreviewImage, updateWallhavenCategoryChips, submitDrawerQuery, searchWallhavenTag, updateWallhavenTags } from './drawer-wallhaven.js';
+import { initActiveCardEvents, updatePrevButtonState, updatePreviewHighlight, jumpToActiveWallpaper, updateActiveWallpaperCard, hydrateDrawerHeader, downloadCurrentWallhaven } from './drawer-card.js';
+import { renderLocalPreviews } from './drawer-local.js';
+import { syncPreviewWithActiveWallpaper, renderWallhavenPreviews, changeWallhavenPreviewOffset, selectWallhavenPreviewImage, updateWallhavenCategoryChips, submitDrawerQuery, searchWallhavenTag, updateWallhavenTags } from './drawer-wallhaven.js';
 
 export {
     updatePrevButtonState,
@@ -14,10 +13,8 @@ export {
     updateActiveWallpaperCard,
     hydrateDrawerHeader,
     downloadCurrentWallhaven,
-    syncLocalPreviewWithCurrentBackground,
     renderLocalPreviews,
     syncPreviewWithActiveWallpaper,
-    syncPreviewWithCurrentBackground,
     renderWallhavenPreviews,
     changeWallhavenPreviewOffset,
     selectWallhavenPreviewImage,
@@ -69,6 +66,8 @@ function bindCollapsibleSection(toggleEl, contentEl, arrowEl, storageKey) {
 }
 
 export function initDrawer() {
+    initActiveCardEvents();
+
     on('preview:sync', async (detail) => {
         await syncPreviewWithActiveWallpaper(detail?.currentUrl);
     });
@@ -105,7 +104,6 @@ export function initDrawer() {
                 updatePreviewHighlight(id);
                 updateActiveWallpaperCard();
                 updatePrevButtonState();
-                renderGallery();
                 await loadBackground(false, false);
             } else {
                 const path = item.dataset.path;

@@ -1,5 +1,5 @@
 import { hydrateUI, initClock } from './modules/clock.js';
-import { initSettings } from './modules/storage.js';
+import { initSettings, initStorageSync } from './modules/storage.js';
 import { updateWeather } from './modules/weather.js';
 import { initGallery } from './modules/gallery.js';
 import { initSearch } from './modules/search.js';
@@ -25,6 +25,7 @@ hydrateDrawerHeader();
 
 document.addEventListener('DOMContentLoaded', async () => {
     initClock();
+    initStorageSync();
     initGallery();
     initSearch();
     initSettingsUI();

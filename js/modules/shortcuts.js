@@ -1,4 +1,4 @@
-import state from './state.js';
+import state, { on } from './state.js';
 import { storage } from './storage.js';
 
 let currentEditingId = null;
@@ -462,6 +462,7 @@ export function renderShortcuts() {
 }
 
 export function initShortcuts() {
+    on('shortcuts:sync', () => renderShortcuts());
     applyShortcutsLayout();
 
     const grid = document.getElementById('shortcuts-grid');

@@ -1,5 +1,5 @@
 import state from './state.js';
-import { storage, saveSnapshot } from './storage.js';
+import { saveSnapshot } from './storage.js';
 import { showToast } from './utils.js';
 import { loadBackground, switchToNextWallpaper, switchToPrevWallpaper } from './background.js';
 import { saveCurrentWallhaven } from './wallhaven.js';
@@ -22,6 +22,7 @@ export const toggleZenMode = (forceState, silent = false) => {
     document.body.classList.toggle('zen-mode', isZen);
     document.documentElement.classList.toggle('zen-mode', isZen);
     localStorage.setItem('nova_zen_mode', isZen ? '1' : '0');
+    saveSnapshot();
     if (!silent) {
         showToast(isZen ? "Zen Mode: UI hidden (Press H or Esc to exit)" : "Zen Mode off");
     }

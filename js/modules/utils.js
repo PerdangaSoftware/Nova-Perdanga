@@ -152,21 +152,19 @@ export async function extractPalette(url, source = null, shouldApply = true) {
     }
 }
 
-export const extractAverageColor = extractPalette;
+const CRC_TABLE = new Uint32Array(256);
+for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+        c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    CRC_TABLE[i] = c;
+}
 
 export function crc32(uint8) {
-    const crcTable = new Uint32Array(256);
-    for (let i = 0; i < 256; i++) {
-        let c = i;
-        for (let k = 0; k < 8; k++) {
-            c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-        }
-        crcTable[i] = c;
-    }
-
     let crc = 0xFFFFFFFF;
     for (let i = 0; i < uint8.length; i++) {
-        crc = (crc >>> 8) ^ crcTable[(crc ^ uint8[i]) & 0xFF];
+        crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ uint8[i]) & 0xFF];
     }
     return (crc ^ 0xFFFFFFFF) >>> 0;
 }
@@ -177,30 +175,13 @@ export function createZip(files) {
     const centralEntries = [];
     let offset = 0;
 
-    const crcTable = new Uint32Array(256);
-    for (let i = 0; i < 256; i++) {
-        let c = i;
-        for (let k = 0; k < 8; k++) {
-            c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-        }
-        crcTable[i] = c;
-    }
-
-    function calcCrc(uint8) {
-        let crc = 0xFFFFFFFF;
-        for (let i = 0; i < uint8.length; i++) {
-            crc = (crc >>> 8) ^ crcTable[(crc ^ uint8[i]) & 0xFF];
-        }
-        return (crc ^ 0xFFFFFFFF) >>> 0;
-    }
-
     const now = new Date();
     const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
     const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
 
     for (const file of files) {
         const nameBytes = textEncoder.encode(file.name);
-        const crc = calcCrc(file.data);
+        const crc = crc32(file.data);
         const size = file.data.length;
 
         const localHeader = new Uint8Array(30 + nameBytes.length);

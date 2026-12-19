@@ -253,32 +253,7 @@ html:not(.ready) .toggle-slider:before {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
-.add-new-btn {
-    display: flex; align-items: center; gap: 6px; background: rgba(20, 184, 166, 0.15); 
-    color: var(--accent-blue); padding: 5px 12px; border-radius: 14px; font-size: 0.85rem; 
-    cursor: pointer; transition: 0.2s; font-weight: 500;
-}
-.add-new-btn:hover { background: rgba(20, 184, 166, 0.25); }
-
-.gallery-grid-3 { 
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; 
-    max-height: 280px; overflow-y: auto; padding-right: 4px;
-}
-.gallery-grid-3::-webkit-scrollbar { width: 6px; }
-.gallery-grid-3::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
-
-.gallery-item { 
-    aspect-ratio: 16/10; background-size: cover; background-position: center; border-radius: 6px; 
-    cursor: pointer; border: 2px solid transparent; opacity: 0.6;
-    transform: translateZ(0);
-    will-change: transform, opacity;
-    transition: transform 0.15s, opacity 0.2s;
-}
-.gallery-item:hover { opacity: 0.9; transform: scale(1.05); z-index: 2; }
-.gallery-item.selected { border-color: var(--accent-blue); opacity: 1; }
-
 .action-bar { display: flex; gap: 6px; justify-content: space-between; }
-.action-grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 
 .action-btn { 
     flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;

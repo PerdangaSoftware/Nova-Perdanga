@@ -32,36 +32,23 @@ const dateFormatter = new Intl.DateTimeFormat([], {
 
 export function hydrateUI() {
     try {
-        const timeEnabled = localStorage.getItem('nova_time_enabled') !== 'false';
-        const dateEnabled = localStorage.getItem('nova_date_enabled') !== 'false';
-        const weatherEnabled = localStorage.getItem('nova_weather_enabled') !== 'false';
-        const greetingsEnabled = localStorage.getItem('nova_greetings_enabled') !== 'false';
+        const s = state.settings;
 
-        if (timeEnabled) {
+        if (s.timeEnabled !== false) {
             const domClock = document.getElementById('clock');
             if (domClock) {
-                let hour12 = false;
-                let withSeconds = false;
-                try {
-                    const savedOpts = localStorage.getItem('nova_time_opts');
-                    if (savedOpts) {
-                        const parsed = JSON.parse(savedOpts);
-                        hour12 = Boolean(parsed.hour12);
-                        withSeconds = Boolean(parsed.second);
-                    }
-                } catch {}
-                domClock.textContent = getTimeFormatter(hour12, withSeconds).format(new Date());
+                domClock.textContent = getTimeFormatter(Boolean(s.time12h), Boolean(s.timeSeconds)).format(new Date());
             }
         }
 
-        if (dateEnabled) {
+        if (s.dateEnabled !== false) {
             const domDate = document.getElementById('date');
             if (domDate) {
                 domDate.textContent = dateFormatter.format(new Date());
             }
         }
 
-        if (greetingsEnabled) {
+        if (s.greetingsEnabled !== false) {
             const domGreeting = document.getElementById('greeting');
             if (domGreeting) {
                 const hour = new Date().getHours();
@@ -72,7 +59,7 @@ export function hydrateUI() {
             }
         }
 
-        if (weatherEnabled) {
+        if (s.weatherEnabled !== false) {
             const domWeather = document.getElementById('weather');
             if (domWeather) {
                 try {

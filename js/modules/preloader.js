@@ -106,8 +106,12 @@ export const BackgroundPreloader = (() => {
         return null;
     };
 
-    const consume = (url) => {
-        return get(url);
+    const ownsUrl = (url) => {
+        if (!url) return false;
+        for (const entry of lruCache.values()) {
+            if (entry && entry.objectUrl === url) return true;
+        }
+        return false;
     };
 
     const maintain = (activeUrls) => {
@@ -119,7 +123,7 @@ export const BackgroundPreloader = (() => {
         }
     };
 
-    return { preload, preloadLocal, get, consume, maintain };
+    return { preload, preloadLocal, get, ownsUrl, maintain };
 })();
 
 export default BackgroundPreloader;

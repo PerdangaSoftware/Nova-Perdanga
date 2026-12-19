@@ -1,11 +1,6 @@
 import state from './state.js';
 import { storage } from './storage.js';
 import { updatePrevButtonState, updateActiveWallpaperCard } from './drawer-card.js';
-import { syncPreviewWithActiveWallpaper } from './drawer-wallhaven.js';
-
-export async function syncLocalPreviewWithCurrentBackground() {
-    await syncPreviewWithActiveWallpaper(null, true);
-}
 
 export async function renderLocalPreviews(explicitOffset = null) {
     const drawer = document.getElementById('wallhaven-preview-drawer');

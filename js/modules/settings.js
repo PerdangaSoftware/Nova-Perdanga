@@ -216,14 +216,6 @@ export function applySettingsToDOM() {
     const manualColorWrap = document.getElementById('manual-color-wrapper');
     if (manualColorWrap) manualColorWrap.classList.toggle('hidden', settings.searchAutoColor);
 
-    const opts = { 
-        hour: '2-digit', 
-        minute: '2-digit', 
-        second: settings.timeSeconds ? '2-digit' : undefined, 
-        hour12: settings.time12h 
-    };
-    localStorage.setItem('nova_time_opts', JSON.stringify(opts));
-
     updateClockAndDate();
 }
 
@@ -273,12 +265,6 @@ export const updateSetting = async (key, val, triggerFunc) => {
     state.settings[key] = val;
     await storage.setSettings(state.settings);
     applySettingsToDOM();
-    if (key === 'font') localStorage.setItem('nova_font_cache', val);
-    if (key === 'weatherEnabled') localStorage.setItem('nova_weather_enabled', val);
-    if (key === 'timeEnabled') localStorage.setItem('nova_time_enabled', val);
-    if (key === 'dateEnabled') localStorage.setItem('nova_date_enabled', val);
-    if (key === 'greetingsEnabled') localStorage.setItem('nova_greetings_enabled', val);
-    if (key === 'searchAutoColor') localStorage.setItem('nova_search_auto', val);
     if (triggerFunc) triggerFunc();
     if (BG_RECALC_KEYS.has(key)) {
         preCalculateNextBackground();

@@ -1,17 +1,27 @@
-import state, { defaultSettings } from './state.js';
+import state, { defaultSettings, emit } from './state.js';
 
 export { defaultSettings };
 
-const idbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open('NovaPerdangaDB', 1);
-    req.onupgradeneeded = e => e.target.result.createObjectStore('images');
-    req.onsuccess = e => resolve(e.target.result);
-    req.onerror = () => reject('IndexedDB failed');
-});
+let idbPromise = null;
+
+function getDb() {
+    if (!idbPromise) {
+        idbPromise = new Promise((resolve, reject) => {
+            const req = indexedDB.open('NovaPerdangaDB', 1);
+            req.onupgradeneeded = e => e.target.result.createObjectStore('images');
+            req.onsuccess = e => resolve(e.target.result);
+            req.onerror = () => {
+                idbPromise = null;
+                reject(new Error('IndexedDB failed'));
+            };
+        });
+    }
+    return idbPromise;
+}
 
 export const idb = {
     get: async (key) => {
-        const db = await idbPromise;
+        const db = await getDb();
         return new Promise(res => {
             const req = db.transaction('images', 'readonly').objectStore('images').get(key);
             req.onsuccess = () => res(req.result);
@@ -19,19 +29,33 @@ export const idb = {
         });
     },
     set: async (key, blob) => {
-        const db = await idbPromise;
-        return new Promise(res => {
+        const db = await getDb();
+        return new Promise((res, rej) => {
             const tx = db.transaction('images', 'readwrite');
             tx.objectStore('images').put(blob, key);
             tx.oncomplete = () => res();
+            tx.onerror = () => rej(tx.error || new Error('IndexedDB write failed'));
+            tx.onabort = () => rej(tx.error || new Error('IndexedDB write aborted'));
         });
     },
     remove: async (key) => {
-        const db = await idbPromise;
-        return new Promise(res => {
+        const db = await getDb();
+        return new Promise((res, rej) => {
             const tx = db.transaction('images', 'readwrite');
             tx.objectStore('images').delete(key);
             tx.oncomplete = () => res();
+            tx.onerror = () => rej(tx.error || new Error('IndexedDB delete failed'));
+            tx.onabort = () => rej(tx.error || new Error('IndexedDB delete aborted'));
+        });
+    },
+    clear: async () => {
+        const db = await getDb();
+        return new Promise((res, rej) => {
+            const tx = db.transaction('images', 'readwrite');
+            tx.objectStore('images').clear();
+            tx.oncomplete = () => res();
+            tx.onerror = () => rej(tx.error || new Error('IndexedDB clear failed'));
+            tx.onabort = () => rej(tx.error || new Error('IndexedDB clear aborted'));
         });
     }
 };
@@ -50,12 +74,7 @@ export function saveSnapshot() {
                 total: parseInt(localStorage.getItem('nova_wh_total') || '0'),
                 activeWhUrl: localStorage.getItem('nova_active_wh_url') || '',
                 activeTab: state.activeDrawerTab || (state.settings.bgType === 'local' ? 'local' : 'wallhaven')
-            },
-            font: state.settings.font,
-            timeEnabled: state.settings.timeEnabled,
-            dateEnabled: state.settings.dateEnabled,
-            weatherEnabled: state.settings.weatherEnabled,
-            greetingsEnabled: state.settings.greetingsEnabled
+            }
         };
         localStorage.setItem('nova_snapshot', JSON.stringify(snapshot));
     } catch {}
@@ -67,10 +86,7 @@ export const storage = {
         return data.nova_settings ? structuredClone(data.nova_settings) : structuredClone(defaultSettings);
     },
     setSettings: async (newData) => {
-        try {
-            localStorage.setItem('nova_settings_cache', JSON.stringify(newData));
-            saveSnapshot();
-        } catch {}
+        saveSnapshot();
         await chrome.storage.local.set({ nova_settings: newData });
     },
     getGallery: async () => {
@@ -81,6 +97,32 @@ export const storage = {
         await chrome.storage.local.set({ nova_gallery: gallery });
     }
 };
+
+let storageSyncBound = false;
+
+export function initStorageSync() {
+    if (storageSyncBound || typeof chrome === 'undefined' || !chrome.storage?.onChanged) return;
+    storageSyncBound = true;
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local') return;
+        if (changes.nova_settings?.newValue) {
+            state.settings = { ...defaultSettings, ...structuredClone(changes.nova_settings.newValue) };
+            state.activeDrawerTab = state.settings.bgType === 'local' ? 'local' : 'wallhaven';
+            saveSnapshot();
+            emit('settings:dom_sync');
+            emit('shortcuts:sync');
+        }
+        if (changes.nova_gallery?.newValue) {
+            const gallery = changes.nova_gallery.newValue;
+            try {
+                localStorage.setItem('nova_gallery_count', String(Array.isArray(gallery) ? gallery.length : 0));
+            } catch {}
+            if (state.activeDrawerTab === 'local') {
+                emit('preview:sync');
+            }
+        }
+    });
+}
 
 export async function initSettings() {
     let loaded = await storage.getSettings();
@@ -104,14 +146,16 @@ export async function initSettings() {
     if (state.settings.wallhavenColor === undefined) state.settings.wallhavenColor = "";
 
     state.activeDrawerTab = state.settings.bgType === 'local' ? 'local' : 'wallhaven';
-    localStorage.setItem('nova_font_cache', state.settings.font);
     try {
-        localStorage.removeItem('nova_wh_colors');
-        localStorage.removeItem('nova_wh_slice_cache');
-        localStorage.removeItem('nova_startup_bg_meta');
-        localStorage.removeItem('nova_wh_preview');
-        localStorage.removeItem('nova_shortcut_cache_v4');
-        localStorage.setItem('nova_settings_cache', JSON.stringify(state.settings));
+        for (const legacyKey of [
+            'nova_wh_colors', 'nova_wh_slice_cache', 'nova_startup_bg_meta',
+            'nova_wh_preview', 'nova_shortcut_cache_v4', 'nova_settings_cache',
+            'nova_font_cache', 'nova_time_enabled', 'nova_date_enabled',
+            'nova_weather_enabled', 'nova_greetings_enabled', 'nova_search_auto',
+            'nova_time_opts'
+        ]) {
+            localStorage.removeItem(legacyKey);
+        }
         saveSnapshot();
     } catch {}
 

@@ -1,0 +1,180 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { deflateRawSync } from 'node:zlib';
+
+import { crc32, createZip, parseZip } from '../js/modules/utils.js';
+import { formatUrl } from '../js/modules/shortcuts.js';
+import { sanitizeImportedSettings } from '../js/modules/gallery.js';
+import { isSameWallpaper } from '../js/modules/background.js';
+import {
+    parseWeatherCondition,
+    parseMetNorwaySymbol,
+    parse7TimerWeather,
+    parseWttrIsDay,
+    formatTemperature
+} from '../js/modules/weather.js';
+
+function buildDeflateZipBlob(name, content) {
+    const enc = new TextEncoder();
+    const nameBytes = enc.encode(name);
+    const rawBytes = enc.encode(content);
+    const compressed = new Uint8Array(deflateRawSync(rawBytes));
+    const crc = crc32(rawBytes);
+
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(localHeader.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 8, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, compressed.length, true);
+    lv.setUint32(22, rawBytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    localHeader.set(nameBytes, 30);
+
+    const cdOffset = localHeader.length + compressed.length;
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 8, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, compressed.length, true);
+    cv.setUint32(24, rawBytes.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, 0, true);
+    cd.set(nameBytes, 46);
+
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, 1, true);
+    ev.setUint16(10, 1, true);
+    ev.setUint32(12, cd.length, true);
+    ev.setUint32(16, cdOffset, true);
+
+    return new Blob([localHeader, compressed, cd, eocd], { type: 'application/zip' });
+}
+
+test('crc32 matches standard IEEE 802.3 vector', () => {
+    const bytes = new TextEncoder().encode('123456789');
+    assert.equal(crc32(bytes), 0xCBF43926);
+});
+
+test('createZip and parseZip round-trip STORE entries', async () => {
+    const textBytes = new TextEncoder().encode('{"ok":true}');
+    const binBytes = new Uint8Array([0, 1, 2, 255, 128, 64]);
+    const zipBlob = createZip([
+        { name: 'backup.json', data: textBytes },
+        { name: 'wallpapers/тест.bin', data: binBytes }
+    ]);
+
+    const files = await parseZip(zipBlob);
+    assert.deepEqual(Object.keys(files).sort(), ['backup.json', 'wallpapers/тест.bin']);
+    assert.equal(new TextDecoder().decode(files['backup.json']), '{"ok":true}');
+    assert.deepEqual(files['wallpapers/тест.bin'], binBytes);
+});
+
+test('parseZip decompresses DEFLATE entries', async () => {
+    const payload = 'Nova-Perdanga backup '.repeat(50);
+    const zipBlob = buildDeflateZipBlob('backup.json', payload);
+    const files = await parseZip(zipBlob);
+    assert.deepEqual(Object.keys(files), ['backup.json']);
+    assert.equal(new TextDecoder().decode(files['backup.json']), payload);
+});
+
+test('parseZip handles non-ZIP and rejects corrupted bounds', async () => {
+    const empty = await parseZip(new Blob(['not a zip archive']));
+    assert.deepEqual(empty, {});
+
+    const bad = new Uint8Array(34);
+    const view = new DataView(bad.buffer);
+    view.setUint32(0, 0x04034b50, true);
+    view.setUint16(8, 0, true);
+    view.setUint32(18, 99999, true);
+    view.setUint16(26, 4, true);
+    bad.set(new TextEncoder().encode('a.js'), 30);
+    await assert.rejects(
+        () => parseZip(new Blob([bad])),
+        /Corrupted ZIP entry bounds/
+    );
+});
+
+test('formatUrl normalizes safe URLs and blocks unsafe schemes', () => {
+    assert.equal(formatUrl('github.com'), 'https://github.com');
+    assert.equal(formatUrl('http://localhost:3000/test'), 'http://localhost:3000/test');
+    assert.equal(formatUrl('javascript:alert(1)'), '');
+    assert.equal(formatUrl('data:text/html,<script>alert(1)</script>'), '');
+    assert.equal(formatUrl('file:///etc/passwd'), '');
+    assert.equal(formatUrl('   '), '');
+});
+
+test('sanitizeImportedSettings blocks injections and clamps bounds', () => {
+    const sanitized = sanitizeImportedSettings({
+        font: 'Arial; } body { display: none; }',
+        textColor: 'red',
+        searchBgColor: '#123456',
+        wallhavenColor: 'zzzzzz',
+        engine: 'evil',
+        bgBlur: 999,
+        bgBrightness: -50,
+        clockSize: 10,
+        shortcuts: [
+            { id: '1', title: 'XSS', url: 'javascript:alert(1)' },
+            { id: '2', title: 'Good', url: 'example.com', customIcon: 'preset:code' },
+            { id: '3', title: 'BadIcon', url: 'https://openai.com', customIcon: 'data:image/svg+xml;base64,abc' }
+        ]
+    });
+
+    assert.equal(sanitized.font, "'Outfit', sans-serif");
+    assert.equal(sanitized.textColor, '#ffffff');
+    assert.equal(sanitized.searchBgColor, '#123456');
+    assert.equal(sanitized.wallhavenColor, '');
+    assert.equal(sanitized.engine, 'google');
+    assert.equal(sanitized.bgBlur, 20);
+    assert.equal(sanitized.bgBrightness, 10);
+    assert.equal(sanitized.clockSize, 40);
+    assert.equal(sanitized.shortcuts.length, 2);
+    assert.equal(sanitized.shortcuts[0].url, 'https://example.com');
+    assert.equal(sanitized.shortcuts[0].customIcon, 'preset:code');
+    assert.equal(sanitized.shortcuts[1].customIcon, undefined);
+});
+
+test('isSameWallpaper normalizes query strings and Wallhaven IDs', () => {
+    assert.equal(
+        isSameWallpaper(
+            'https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.jpg?v=1',
+            'https://th.wallhaven.cc/lg/ab/ab12cd.jpg#preview'
+        ),
+        true
+    );
+    assert.equal(
+        isSameWallpaper(
+            'https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.jpg',
+            'https://w.wallhaven.cc/full/ef/wallhaven-ef34gh.jpg'
+        ),
+        false
+    );
+    assert.equal(isSameWallpaper('', 'https://example.com/a.jpg'), false);
+});
+
+test('weather parsers and formatters handle edge cases', () => {
+    assert.equal(parseWeatherCondition(0, 'openmeteo', true).desc, 'Clear sky');
+    assert.equal(parseWeatherCondition(95, 'openmeteo', false).desc, 'Thunderstorm');
+    assert.equal(parseMetNorwaySymbol('clearsky_night').desc, 'Clear night');
+    assert.equal(parseMetNorwaySymbol('partlycloudy_day').desc, 'Partly cloudy');
+    assert.equal(parseMetNorwaySymbol('heavyrain_day').desc, 'Heavy rain');
+    assert.equal(parse7TimerWeather('tsrain').desc, 'Thunderstorm');
+    assert.equal(parse7TimerWeather('clearnight').desc, 'Clear night');
+
+    assert.equal(parseWttrIsDay('2026-12-20 04:30 PM'), true);
+    assert.equal(parseWttrIsDay('2026-12-20 12:15 PM'), true);
+    assert.equal(parseWttrIsDay('2026-12-20 11:15 PM'), false);
+    assert.equal(parseWttrIsDay('2026-12-20 12:30 AM'), false);
+
+    assert.equal(formatTemperature(-0.2, false), '0°C');
+    assert.equal(formatTemperature(72.4, true), '72°F');
+});

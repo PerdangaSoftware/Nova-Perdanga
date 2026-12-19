@@ -73,10 +73,6 @@ export async function syncPreviewWithActiveWallpaper(targetIdOrUrl = null, force
     }
 }
 
-export function syncPreviewWithCurrentBackground(currentUrl = null, forceJump = false) {
-    syncPreviewWithActiveWallpaper(currentUrl, forceJump);
-}
-
 export function renderWallhavenPreviews(explicitOffset = null) {
     const drawer = document.getElementById('wallhaven-preview-drawer');
     const grid = document.getElementById('wallhaven-preview-grid');

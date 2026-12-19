@@ -5,7 +5,14 @@ import BackgroundPreloader from './preloader.js';
 
 const apiCache = new Map();
 const inFlightRequests = new Map();
+const MAX_WH_POOL = 200;
 let currentFetchSeq = 0;
+
+function safeSetItem(key, value) {
+    try {
+        localStorage.setItem(key, value);
+    } catch {}
+}
 
 export function resetWallhavenSession() {
     currentFetchSeq++;
@@ -14,11 +21,11 @@ export function resetWallhavenSession() {
     inFlightRequests.clear();
     isFetchingWallhaven = false;
     state.currentWhOffset = 0;
-    localStorage.setItem('nova_wh_pool', '[]');
-    localStorage.setItem('nova_wh_preview_offset', '0');
-    localStorage.setItem('nova_wh_api_page', '1');
-    localStorage.setItem('nova_wh_total', '0');
-    localStorage.setItem('nova_wh_seed', Math.random().toString(36).substring(2, 8));
+    safeSetItem('nova_wh_pool', '[]');
+    safeSetItem('nova_wh_preview_offset', '0');
+    safeSetItem('nova_wh_api_page', '1');
+    safeSetItem('nova_wh_total', '0');
+    safeSetItem('nova_wh_seed', Math.random().toString(36).substring(2, 8));
 }
 
 export function getWallhavenPool() {
@@ -32,9 +39,8 @@ export function getWallhavenPool() {
 }
 
 export function saveWallhavenPool(pool) {
-    try {
-        localStorage.setItem('nova_wh_pool', JSON.stringify(pool));
-    } catch (e) {}
+    const bounded = pool.length > MAX_WH_POOL ? pool.slice(-MAX_WH_POOL) : pool;
+    safeSetItem('nova_wh_pool', JSON.stringify(bounded));
 }
 
 export function buildWallhavenUrl(page = 1) {
@@ -46,7 +52,7 @@ export function buildWallhavenUrl(page = 1) {
     let seed = localStorage.getItem('nova_wh_seed');
     if (!seed) {
         seed = Math.random().toString(36).substring(2, 8);
-        localStorage.setItem('nova_wh_seed', seed);
+        safeSetItem('nova_wh_seed', seed);
     }
 
     const mode = settings.wallhavenMode || 'search';
@@ -115,10 +121,10 @@ export async function fetchWallhavenApi(page = 1, seq = null) {
             if (seq !== null && seq !== currentFetchSeq) return [];
             if (data && data.meta) {
                 if (data.meta.total !== undefined) {
-                    localStorage.setItem('nova_wh_total', String(data.meta.total));
+                    safeSetItem('nova_wh_total', String(data.meta.total));
                 }
                 if (data.meta.seed) {
-                    localStorage.setItem('nova_wh_seed', data.meta.seed);
+                    safeSetItem('nova_wh_seed', data.meta.seed);
                 }
             }
             const items = (data && Array.isArray(data.data)) ? data.data : [];
@@ -161,9 +167,9 @@ export async function doFetchWallhaven(requestedPage = null) {
     let pool = (requestedPage === 1) ? [] : getWallhavenPool();
     if (requestedPage === 1) {
         state.currentWhOffset = 0;
-        localStorage.setItem('nova_wh_preview_offset', '0');
-        localStorage.setItem('nova_wh_pool', '[]');
-        localStorage.setItem('nova_wh_api_page', '1');
+        safeSetItem('nova_wh_preview_offset', '0');
+        safeSetItem('nova_wh_pool', '[]');
+        safeSetItem('nova_wh_api_page', '1');
     }
     const curApiPage = parseInt(localStorage.getItem('nova_wh_api_page') || '1');
     const pageToFetch = requestedPage || (pool.length === 0 ? 1 : curApiPage + 1);
@@ -173,7 +179,7 @@ export async function doFetchWallhaven(requestedPage = null) {
 
     if (fetchedItems && fetchedItems.length > 0) {
         if (mySeq !== currentFetchSeq) return [];
-        localStorage.setItem('nova_wh_api_page', String(pageToFetch));
+        safeSetItem('nova_wh_api_page', String(pageToFetch));
         const existingPaths = new Set(pool.map(p => p.path));
         const newItems = fetchedItems
             .filter(img => !existingPaths.has(img.path))
@@ -225,7 +231,7 @@ export async function doFetchWallhaven(requestedPage = null) {
                             if (more.length > 0) {
                                 latestPool.push(...more);
                                 saveWallhavenPool(latestPool);
-                                localStorage.setItem('nova_wh_api_page', '2');
+                                safeSetItem('nova_wh_api_page', '2');
                                 if (state.activeDrawerTab === 'wallhaven' && state.currentWhOffset >= 20) {
                                     emit('preview:rerender');
                                 }
@@ -295,7 +301,6 @@ export async function saveCurrentWallhaven() {
             
             gallery.unshift(newImg);
             await storage.setGallery(gallery);
-            emit('gallery:updated', { gallery });
             
             if (btn) { 
                 btn.innerHTML = "Saved ✓"; 

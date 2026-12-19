@@ -1,4 +1,4 @@
-import state, { emit, on, defaultSettings } from './state.js';
+import state, { emit, defaultSettings } from './state.js';
 import { storage, idb } from './storage.js';
 import { createZip, parseZip, generateThumbnailMeta, base64ToBlob, showToast } from './utils.js';
 import { loadBackground, preCalculateNextBackground } from './background.js';
@@ -8,12 +8,12 @@ const VALID_PRESET_ICONS = new Set(['web', 'film', 'code', 'star', 'game', 'musi
 
 function getAppVersion() {
     if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
-        return chrome.runtime.getManifest().version || '1.4';
+        return chrome.runtime.getManifest().version || '1.5';
     }
-    return '1.4';
+    return '1.5';
 }
 
-function sanitizeImportedSettings(raw) {
+export function sanitizeImportedSettings(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const s = { ...defaultSettings, ...raw };
 
@@ -101,9 +101,6 @@ function sanitizeImportedSettings(raw) {
     return s;
 }
 
-export async function renderGallery() {
-}
-
 export async function uploadLocalImages(files) {
     if (!files || !files.length) return;
     const settings = state.settings;
@@ -138,7 +135,6 @@ export async function uploadLocalImages(files) {
 
     await storage.setGallery(gallery);
     await storage.setSettings(settings);
-    renderGallery();
     if (settings.bgType === 'local') loadBackground(false, false);
     emit('preview:sync');
 }
@@ -258,8 +254,6 @@ export async function downloadAllWallpapersZip(btnElement = null) {
 }
 
 export function initGallery() {
-    on('gallery:updated', () => renderGallery());
-
     const drawerUpload = document.getElementById('i_drawer_local_upload');
     if (drawerUpload) {
         drawerUpload.addEventListener('change', async (e) => {
@@ -391,6 +385,24 @@ export function initGallery() {
                 const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
                 const isZip = (head[0] === 0x50 && head[1] === 0x4B && head[2] === 0x03 && head[3] === 0x04) || file.name.endsWith('.zip');
 
+                const commitBackup = async (importedData, preparedBlobs, preparedGallery) => {
+                    const sanitizedSettings = sanitizeImportedSettings(importedData.settings);
+                    if (preparedGallery !== null) {
+                        await idb.clear();
+                        for (const [id, blob] of preparedBlobs) {
+                            await idb.set(id, blob);
+                        }
+                        await storage.setGallery(preparedGallery);
+                    }
+                    if (sanitizedSettings) await storage.setSettings(sanitizedSettings);
+                    if (importedData.timerSettings && typeof importedData.timerSettings === 'object') {
+                        await chrome.storage.local.set({ nova_timer_settings: importedData.timerSettings });
+                    }
+                    if (importedData.timerState && typeof importedData.timerState === 'object') {
+                        await chrome.storage.local.set({ nova_timer_state: importedData.timerState });
+                    }
+                };
+
                 if (isZip) {
                     if (btnLabel) btnLabel.innerHTML = "Reading ZIP...";
                     await new Promise(r => setTimeout(r, 0));
@@ -400,34 +412,36 @@ export function initGallery() {
 
                     const configText = new TextDecoder().decode(files['config.json']);
                     const importedData = JSON.parse(configText);
-
-                    const sanitizedSettings = sanitizeImportedSettings(importedData.settings);
-                    if (sanitizedSettings) await storage.setSettings(sanitizedSettings);
-                    if (importedData.timerSettings) {
-                        await chrome.storage.local.set({ nova_timer_settings: importedData.timerSettings });
-                    }
-                    if (importedData.timerState) {
-                        await chrome.storage.local.set({ nova_timer_state: importedData.timerState });
+                    if (!importedData || typeof importedData !== 'object') throw new Error("Invalid backup payload");
+                    if (importedData.gallery !== undefined && !Array.isArray(importedData.gallery)) {
+                        throw new Error("Invalid gallery payload");
                     }
 
-                    if (importedData.gallery) {
+                    const preparedBlobs = [];
+                    let preparedGallery = null;
+
+                    if (Array.isArray(importedData.gallery)) {
+                        preparedGallery = [];
                         const total = importedData.gallery.length;
                         for (let i = 0; i < total; i++) {
-                            const item = importedData.gallery[i];
+                            const rawItem = importedData.gallery[i];
+                            if (!rawItem || typeof rawItem !== 'object' || typeof rawItem.id !== 'string' || !rawItem.id.trim()) {
+                                continue;
+                            }
                             if (btnLabel) btnLabel.innerHTML = `Importing (${i + 1}/${total})...`;
                             await new Promise(r => setTimeout(r, 0));
 
+                            const item = { ...rawItem };
                             const imgKey = `images/${item.id}`;
                             if (files[imgKey]) {
                                 const imgData = files[imgKey];
-                                
                                 let mime = 'image/jpeg';
                                 if (imgData[0] === 0x89 && imgData[1] === 0x50 && imgData[2] === 0x4E && imgData[3] === 0x47) mime = 'image/png';
                                 else if (imgData[0] === 0x52 && imgData[1] === 0x49 && imgData[2] === 0x46 && imgData[3] === 0x46) mime = 'image/webp';
                                 else if (imgData[0] === 0x47 && imgData[1] === 0x49 && imgData[2] === 0x46) mime = 'image/gif';
 
                                 const blob = new Blob([imgData], { type: mime });
-                                await idb.set(item.id, blob);
+                                preparedBlobs.push([item.id, blob]);
 
                                 const meta = await generateThumbnailMeta(blob);
                                 if (meta) {
@@ -436,36 +450,39 @@ export function initGallery() {
                                     if (!item.height) item.height = meta.height;
                                 }
                             }
+                            preparedGallery.push(item);
                         }
-                        await storage.setGallery(importedData.gallery);
-                    }
-                } else {
-                    const fileContent = await file.text();
-                    await new Promise(r => setTimeout(r, 10)); 
-                    
-                    const importedData = JSON.parse(fileContent);
-                    const sanitizedSettings = sanitizeImportedSettings(importedData.settings);
-                    if (sanitizedSettings) await storage.setSettings(sanitizedSettings);
-                    
-                    if (importedData.timerSettings) {
-                        await chrome.storage.local.set({ nova_timer_settings: importedData.timerSettings });
-                    }
-                    if (importedData.timerState) {
-                        await chrome.storage.local.set({ nova_timer_state: importedData.timerState });
                     }
 
-                    if (importedData.images) {
+                    await commitBackup(importedData, preparedBlobs, preparedGallery);
+                } else {
+                    const fileContent = await file.text();
+                    await new Promise(r => setTimeout(r, 10));
+
+                    const importedData = JSON.parse(fileContent);
+                    if (!importedData || typeof importedData !== 'object') throw new Error("Invalid backup payload");
+                    if (importedData.gallery !== undefined && !Array.isArray(importedData.gallery)) {
+                        throw new Error("Invalid gallery payload");
+                    }
+
+                    const preparedBlobs = [];
+                    const preparedGallery = Array.isArray(importedData.gallery)
+                        ? importedData.gallery.filter(g => g && typeof g === 'object' && typeof g.id === 'string' && g.id.trim()).map(g => ({ ...g }))
+                        : null;
+
+                    if (importedData.images && typeof importedData.images === 'object') {
                         const imageEntries = Object.entries(importedData.images);
                         for (let i = 0; i < imageEntries.length; i++) {
                             const [id, base64] = imageEntries[i];
+                            if (typeof base64 !== 'string' || !base64.startsWith('data:image/')) continue;
                             if (btnLabel) btnLabel.innerHTML = `Importing (${i + 1}/${imageEntries.length})...`;
                             await new Promise(r => setTimeout(r, 0));
 
                             const blob = await base64ToBlob(base64);
-                            await idb.set(id, blob);
+                            preparedBlobs.push([id, blob]);
 
-                            if (importedData.gallery) {
-                                const gItem = importedData.gallery.find(g => g.id === id);
+                            if (preparedGallery) {
+                                const gItem = preparedGallery.find(g => g.id === id);
                                 if (gItem && (!gItem.thumb || !gItem.thumb.startsWith('data:'))) {
                                     const meta = await generateThumbnailMeta(blob);
                                     if (meta) {
@@ -478,7 +495,7 @@ export function initGallery() {
                         }
                     }
 
-                    if (importedData.gallery) await storage.setGallery(importedData.gallery);
+                    await commitBackup(importedData, preparedBlobs, preparedGallery);
                 }
 
                 if (btnLabel) {
