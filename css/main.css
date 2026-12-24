@@ -97,14 +97,6 @@ body {
     transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-#interface:has(#search-suggestions:not(.hide)) #main-content {
-    transform: translateY(calc(-1 * min(54px, 7vh)));
-}
-
-#interface:has(#search-container.shortcuts-pos-bottom #search-suggestions:not(.hide)) #main-content {
-    transform: translateY(calc(-1 * min(105px, 13vh)));
-}
-
 #greeting { font-size: var(--greeting-size); font-weight: 400; text-shadow: var(--text-shadow); margin-bottom: 5px; min-height: calc(var(--greeting-size) * 1.2); }
 #time h1 { font-size: var(--clock-size); font-weight: 300; letter-spacing: -2px; text-shadow: var(--text-shadow); line-height: 1; min-height: var(--clock-size); }
 #date { font-size: var(--date-size); font-weight: 300; text-shadow: var(--text-shadow); opacity: 0.9; margin-bottom: 15px; min-height: calc(var(--date-size) * 1.2); }
@@ -740,7 +732,7 @@ body {
     bottom: calc(100% + 12px);
     left: 0;
     width: 100%;
-    max-height: min(330px, 44vh);
+    max-height: min(400px, 48vh);
     overflow-y: auto;
     scrollbar-width: none;
     background:
@@ -813,7 +805,7 @@ body {
     opacity: 0.95;
 }
 #search-suggestions li.sugg-bang-item {
-    padding: 8px 10px;
+    padding: 6px 10px;
     justify-content: space-between;
     gap: 12px;
 }
@@ -825,14 +817,14 @@ body {
 .sugg-bang-left {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 11px;
     min-width: 0;
     flex: 1;
 }
 .sugg-bang-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -843,20 +835,20 @@ body {
 .sugg-bang-info {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 1px;
     min-width: 0;
 }
 .sugg-bang-name {
-    font-size: 0.97rem;
+    font-size: 0.94rem;
     font-weight: 500;
-    line-height: 1.25;
+    line-height: 1.22;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     color: var(--text-color);
 }
 .sugg-bang-desc {
-    font-size: 0.8rem;
+    font-size: 0.77rem;
     font-weight: 400;
     line-height: 1.2;
     opacity: 0.62;

@@ -8,12 +8,14 @@ export function initSearch() {
     const searchClearBtn = document.getElementById('search-clear-btn');
     const domSearchSuggestions = document.getElementById('search-suggestions');
     const domSearchBangHud = document.getElementById('search-bang-hud');
+    const mainContent = document.getElementById('main-content');
     if (!searchContainer || !searchForm || !searchInput || !searchClearBtn || !domSearchSuggestions) return;
 
     let currentSuggFocus = -1;
     let currentSuggestions = [];
     let originalQuery = '';
     let isBangSuggestions = false;
+    let currentMainShift = 0;
 
     let currentAbortController = null;
     const suggestionCache = new Map();
@@ -38,6 +40,16 @@ export function initSearch() {
             bg: 'rgba(20, 184, 166, 0.15)',
             border: 'rgba(20, 184, 166, 0.3)',
             icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="9.5" stroke="#14b8a6" stroke-width="1.8"></circle><polygon points="12 4 14.5 9.5 20 10.3 16 14.2 17 19.8 12 17.1 7 19.8 8 14.2 4 10.3 9.5 9.5 12 4" fill="#14b8a6"></polygon></svg>'
+        },
+        '!p11': {
+            key: '!p11',
+            name: 'Perdanga11',
+            desc: 'github.com/PerdangaSoftware/Perdanga11',
+            targetUrl: 'https://github.com/PerdangaSoftware/Perdanga11',
+            color: '#38bdf8',
+            bg: 'rgba(56, 189, 248, 0.15)',
+            border: 'rgba(56, 189, 248, 0.3)',
+            icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="3" y="3" width="8.2" height="8.2" rx="1.6" fill="#38bdf8"/><rect x="12.8" y="3" width="8.2" height="8.2" rx="1.6" fill="#60a5fa"/><rect x="3" y="12.8" width="8.2" height="8.2" rx="1.6" fill="#0ea5e9"/><rect x="12.8" y="12.8" width="8.2" height="8.2" rx="1.6" fill="#38bdf8"/></svg>'
         },
         '!gh': {
             key: '!gh',
@@ -106,6 +118,69 @@ export function initSearch() {
         } else {
             window.location.href = url;
         }
+    };
+
+    const resetSuggestionsLayout = () => {
+        currentMainShift = 0;
+        if (mainContent) {
+            mainContent.style.transform = '';
+        }
+        domSearchSuggestions.style.maxHeight = '';
+    };
+
+    const adjustSuggestionsLayout = () => {
+        if (domSearchSuggestions.classList.contains('hide')) {
+            resetSuggestionsLayout();
+            return;
+        }
+
+        const formRect = searchForm.getBoundingClientRect();
+        const suggBottomLimit = formRect.top - 12;
+        const safeTopMargin = 20;
+        const gapBelowMain = 16;
+
+        domSearchSuggestions.style.maxHeight = 'none';
+        const naturalHeight = Math.ceil(domSearchSuggestions.scrollHeight + 2);
+
+        if (!mainContent) {
+            const maxNoMain = Math.max(120, Math.floor(Math.min(naturalHeight, suggBottomLimit - safeTopMargin)));
+            domSearchSuggestions.style.maxHeight = `${maxNoMain}px`;
+            return;
+        }
+
+        const mainRect = mainContent.getBoundingClientRect();
+        if (mainRect.height <= 0) {
+            currentMainShift = 0;
+            mainContent.style.transform = '';
+            const maxEmptyMain = Math.max(120, Math.floor(Math.min(naturalHeight, suggBottomLimit - safeTopMargin)));
+            domSearchSuggestions.style.maxHeight = `${maxEmptyMain}px`;
+            return;
+        }
+
+        const restTop = mainRect.top - currentMainShift;
+        const restBottom = mainRect.bottom - currentMainShift;
+        const availableAtRest = suggBottomLimit - (restBottom + gapBelowMain);
+
+        if (naturalHeight > availableAtRest) {
+            const neededShift = naturalHeight - availableAtRest;
+            const maxUpwardShift = Math.max(0, restTop - safeTopMargin);
+            const shift = Math.min(neededShift, maxUpwardShift);
+            currentMainShift = -shift;
+            mainContent.style.transform = shift > 0 ? `translateY(${currentMainShift}px)` : '';
+            const finalSpace = suggBottomLimit - (restBottom + currentMainShift + gapBelowMain);
+            const maxH = Math.max(120, Math.floor(Math.min(naturalHeight, finalSpace)));
+            domSearchSuggestions.style.maxHeight = `${maxH}px`;
+        } else {
+            currentMainShift = 0;
+            mainContent.style.transform = '';
+            const maxH = Math.max(120, Math.floor(Math.min(440, window.innerHeight * 0.52)));
+            domSearchSuggestions.style.maxHeight = `${maxH}px`;
+        }
+    };
+
+    const hideSuggestions = () => {
+        domSearchSuggestions.classList.add('hide');
+        resetSuggestionsLayout();
     };
 
     const toggleClearBtn = () => {
@@ -189,7 +264,7 @@ export function initSearch() {
         searchInput.value = '';
         originalQuery = '';
         toggleClearBtn();
-        domSearchSuggestions.classList.add('hide');
+        hideSuggestions();
         hideHud();
         currentSuggestions = [];
         searchInput.focus();
@@ -255,7 +330,7 @@ export function initSearch() {
 
         if (!suggestions || suggestions.length === 0) {
             domSearchSuggestions.replaceChildren();
-            domSearchSuggestions.classList.add('hide');
+            hideSuggestions();
             return;
         }
 
@@ -310,7 +385,7 @@ export function initSearch() {
             li.addEventListener('mousedown', (e) => {
                 e.preventDefault();
                 searchInput.value = sugg;
-                domSearchSuggestions.classList.add('hide');
+                hideSuggestions();
                 searchForm.dispatchEvent(new Event('submit', { cancelable: true }));
             });
 
@@ -324,6 +399,7 @@ export function initSearch() {
         domSearchSuggestions.replaceChildren(...items);
         domSearchSuggestions.scrollTop = 0;
         domSearchSuggestions.classList.remove('hide');
+        adjustSuggestionsLayout();
     };
 
     const renderBangSuggestions = (bangList) => {
@@ -333,7 +409,7 @@ export function initSearch() {
 
         if (!bangList || bangList.length === 0) {
             domSearchSuggestions.replaceChildren();
-            domSearchSuggestions.classList.add('hide');
+            hideSuggestions();
             return;
         }
 
@@ -381,14 +457,14 @@ export function initSearch() {
                     searchInput.value = `${bang.key} `;
                     originalQuery = searchInput.value;
                     toggleClearBtn();
-                    domSearchSuggestions.classList.add('hide');
+                    hideSuggestions();
                     handleSearchInput(searchInput.value);
                     searchInput.focus();
                     return;
                 }
 
                 const openInNewTab = e.button === 1 || e.ctrlKey || e.metaKey;
-                domSearchSuggestions.classList.add('hide');
+                hideSuggestions();
                 hideHud();
                 openTargetUrl(bang.targetUrl, openInNewTab);
             });
@@ -403,6 +479,7 @@ export function initSearch() {
         domSearchSuggestions.replaceChildren(...items);
         domSearchSuggestions.scrollTop = 0;
         domSearchSuggestions.classList.remove('hide');
+        adjustSuggestionsLayout();
     };
 
     const updateSuggFocus = (index, updateInput = true) => {
@@ -448,7 +525,7 @@ export function initSearch() {
 
         const trimmed = val.trim();
         if (!trimmed) {
-            domSearchSuggestions.classList.add('hide');
+            hideSuggestions();
             hideHud();
             currentSuggestions = [];
             return;
@@ -461,7 +538,7 @@ export function initSearch() {
                 const bang = BANGS[bangKey];
                 if (bang) {
                     const query = val.substring(spaceIdx + 1);
-                    domSearchSuggestions.classList.add('hide');
+                    hideSuggestions();
                     currentSuggestions = [];
                     renderBangHud(bang, query);
                     return;
@@ -470,7 +547,7 @@ export function initSearch() {
                 const token = val.toLowerCase();
                 const exactBang = BANGS[token];
                 if (exactBang) {
-                    domSearchSuggestions.classList.add('hide');
+                    hideSuggestions();
                     currentSuggestions = [];
                     renderBangHud(exactBang, '');
                     return;
@@ -484,7 +561,7 @@ export function initSearch() {
                 }
             }
 
-            domSearchSuggestions.classList.add('hide');
+            hideSuggestions();
             hideHud();
             currentSuggestions = [];
             return;
@@ -507,7 +584,7 @@ export function initSearch() {
 
     searchInput.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-            domSearchSuggestions.classList.add('hide');
+            hideSuggestions();
             hideHud();
             searchInput.value = originalQuery;
             searchInput.blur();
@@ -523,7 +600,7 @@ export function initSearch() {
                 searchInput.value = fillValue;
                 originalQuery = searchInput.value;
                 toggleClearBtn();
-                domSearchSuggestions.classList.add('hide');
+                hideSuggestions();
                 handleSearchInput(searchInput.value);
                 return;
             }
@@ -540,9 +617,15 @@ export function initSearch() {
         }
     });
 
+    window.addEventListener('resize', () => {
+        if (!domSearchSuggestions.classList.contains('hide')) {
+            adjustSuggestionsLayout();
+        }
+    });
+
     document.addEventListener('click', (e) => {
         if (!searchContainer.contains(e.target)) {
-            domSearchSuggestions.classList.add('hide');
+            hideSuggestions();
             hideHud();
         }
     });
@@ -552,7 +635,7 @@ export function initSearch() {
         const raw = searchInput.value.trim();
         if (!raw) return;
 
-        domSearchSuggestions.classList.add('hide');
+        hideSuggestions();
         hideHud();
 
         if (raw.startsWith('!')) {
