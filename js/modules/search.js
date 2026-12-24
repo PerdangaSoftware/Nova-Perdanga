@@ -223,15 +223,15 @@ export function initSearch() {
             if (engine === 'ddg') {
                 res = await fetch(`https://duckduckgo.com/ac/?q=${encodeURIComponent(trimmedQuery)}`, { signal });
                 data = await res.json();
-                results = (data || []).map(i => i.phrase).slice(0, 8);
+                results = (data || []).map(i => i.phrase).slice(0, 6);
             } else if (engine === 'qwant') {
                 res = await fetch(`https://api.qwant.com/v3/suggest?q=${encodeURIComponent(trimmedQuery)}`, { signal });
                 data = await res.json();
-                results = (data && data.data && Array.isArray(data.data.items)) ? data.data.items.map(i => i.value).slice(0, 8) : [];
+                results = (data && data.data && Array.isArray(data.data.items)) ? data.data.items.map(i => i.value).slice(0, 6) : [];
             } else {
                 res = await fetch(`https://suggestqueries.google.com/complete/search?client=chrome&q=${encodeURIComponent(trimmedQuery)}`, { signal });
                 data = await res.json();
-                results = (data[1] || []).slice(0, 8);
+                results = (data[1] || []).slice(0, 6);
             }
 
             suggestionCache.set(cacheKey, results);
@@ -258,6 +258,8 @@ export function initSearch() {
             domSearchSuggestions.classList.add('hide');
             return;
         }
+
+        const queryLower = originalQuery.trim().toLowerCase();
 
         const items = suggestions.map((sugg, index) => {
             const li = document.createElement('li');
@@ -289,7 +291,19 @@ export function initSearch() {
             svg.append(circle, line);
 
             const span = document.createElement('span');
-            span.textContent = sugg;
+            if (queryLower && sugg.toLowerCase().startsWith(queryLower) && sugg.length > queryLower.length) {
+                const typedSpan = document.createElement('span');
+                typedSpan.className = 'sugg-typed';
+                typedSpan.textContent = sugg.slice(0, queryLower.length);
+
+                const compSpan = document.createElement('span');
+                compSpan.className = 'sugg-completion';
+                compSpan.textContent = sugg.slice(queryLower.length);
+
+                span.append(typedSpan, compSpan);
+            } else {
+                span.textContent = sugg;
+            }
 
             li.append(svg, span);
 

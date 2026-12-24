@@ -11,7 +11,7 @@
     align-items: center;
     width: 100%;
     user-select: none;
-    transition: opacity 0.3s ease, transform 0.3s ease;
+    transition: opacity 0.22s ease, transform 0.22s ease;
     order: 3;
     margin-top: 14px;
     margin-bottom: 0;
@@ -21,6 +21,12 @@
     order: 1;
     margin-top: 0;
     margin-bottom: 14px;
+}
+
+#search-container.shortcuts-pos-top:has(#search-suggestions:not(.hide), #search-bang-hud:not(.hide)) .shortcuts-bar.pos-top {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+    pointer-events: none;
 }
 
 .shortcuts-bar.pos-bottom {

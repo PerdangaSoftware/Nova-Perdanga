@@ -86,6 +86,15 @@ export function updateWallhavenColorUI() {
 export function applySettingsToDOM() {
     const settings = state.settings;
     const rootStyle = state.rootStyle;
+    const inputFont = document.getElementById('i_font');
+
+    if (inputFont) {
+        const hasOption = Array.from(inputFont.options).some(opt => opt.value === settings.font);
+        if (!hasOption) {
+            settings.font = "'Outfit', sans-serif";
+            storage.setSettings(state.settings);
+        }
+    }
 
     if (typeof window.loadNovaFont === 'function') {
         window.loadNovaFont(settings.font);
@@ -121,7 +130,6 @@ export function applySettingsToDOM() {
     
     rootStyle.setProperty('--search-bg-opacity', settings.searchBgOpacity / 100);
 
-    const inputFont = document.getElementById('i_font');
     const inputTextColor = document.getElementById('i_text_color');
     const inputEngine = document.getElementById('i_engine');
     const inputBgType = document.getElementById('i_bg_type');

@@ -90,13 +90,10 @@
 
         const loadNovaFont = (fontCss) => {
             const match = typeof fontCss === 'string' ? fontCss.match(/['"]([^'"]+)['"]/) : null;
-            const fontName = match ? match[1] : '';
+            const rawName = match ? match[1] : '';
+            const fontName = GOOGLE_FONT_SPECS[rawName] ? rawName : 'Outfit';
             const spec = GOOGLE_FONT_SPECS[fontName];
             let link = document.getElementById('nova-dynamic-font');
-            if (!spec) {
-                if (link) link.remove();
-                return;
-            }
             const href = `https://fonts.googleapis.com/css2?family=${spec}&display=block`;
             if (link && link.href === href) return;
             if (!link) {
@@ -115,11 +112,11 @@
         window.loadNovaFont = loadNovaFont;
 
         const rawFont = s.font || localStorage.getItem('nova_font_cache') || "'Outfit', sans-serif";
-        const cachedFont = (typeof rawFont === 'string' && !/[;{}<>]/.test(rawFont)) ? rawFont : "'Outfit', sans-serif";
-        if (cachedFont) {
-            hideCss += `:root { --font-family: ${cachedFont}; }\n`;
-            loadNovaFont(cachedFont);
-        }
+        const fontMatch = typeof rawFont === 'string' ? rawFont.match(/['"]([^'"]+)['"]/) : null;
+        const isKnownFont = Boolean(fontMatch && GOOGLE_FONT_SPECS[fontMatch[1]] && !/[;{}<>]/.test(rawFont));
+        const cachedFont = isKnownFont ? rawFont : "'Outfit', sans-serif";
+        hideCss += `:root { --font-family: ${cachedFont}; }\n`;
+        loadNovaFont(cachedFont);
 
         if (typeof s.textColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.textColor)) {
             hideCss += `:root { --text-color: ${s.textColor}; }\n`;
