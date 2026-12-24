@@ -764,6 +764,10 @@
     <div id="weather-card" class="weather-card hide" role="region" aria-label="Detailed Weather Forecast">
         <div class="wc-header">
             <div class="wc-header-left">
+                <svg class="wc-pin-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                </svg>
                 <span class="wc-city" id="wc-city">Local</span>
                 <button type="button" class="wc-provider-badge" id="wc-provider-badge" title="Click to switch weather source">Open-Meteo</button>
             </div>
@@ -774,38 +778,57 @@
                         <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
                     </svg>
                 </button>
-                <a id="wc-external-link" href="#" target="_blank" rel="noopener noreferrer" class="wc-icon-btn" title="Open forecast in new tab">
+                <a id="wc-external-link" href="#" target="_blank" rel="noopener noreferrer" class="wc-icon-btn" title="Open forecast in new tab" aria-label="Open forecast in new tab">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
                         <polyline points="15 3 21 3 21 9"></polyline>
                         <line x1="10" y1="14" x2="21" y2="3"></line>
                     </svg>
                 </a>
-                <button type="button" id="wc-close-btn" class="wc-icon-btn" aria-label="Close weather card">✕</button>
+                <button type="button" id="wc-close-btn" class="wc-icon-btn" aria-label="Close weather card" title="Close">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
         </div>
         <div class="wc-current">
             <div class="wc-current-main">
-                <span class="wc-current-icon" id="wc-current-icon">☀️</span>
+                <span class="wc-current-icon" id="wc-current-icon" aria-hidden="true"></span>
                 <div class="wc-current-info">
                     <span class="wc-current-temp" id="wc-current-temp">--°</span>
                     <span class="wc-current-desc" id="wc-current-desc">--</span>
+                    <span class="wc-feels-like" id="wc-feels-like"></span>
                 </div>
             </div>
             <div class="wc-current-metrics">
                 <div class="wc-metric" title="Wind Speed">
-                    <span class="wc-metric-icon">💨</span>
+                    <svg class="wc-metric-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"></path>
+                    </svg>
+                    <span class="wc-metric-label">Wind</span>
                     <span class="wc-metric-val" id="wc-wind">--</span>
                 </div>
                 <div class="wc-metric" title="Relative Humidity">
-                    <span class="wc-metric-icon">💧</span>
+                    <svg class="wc-metric-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+                    </svg>
+                    <span class="wc-metric-label">Humidity</span>
                     <span class="wc-metric-val" id="wc-humidity">--</span>
                 </div>
-                <div class="wc-metric" title="Daily Range">
-                    <span class="wc-metric-icon">🌡️</span>
+                <div class="wc-metric" title="Daily Low / High">
+                    <svg class="wc-metric-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"></path>
+                    </svg>
+                    <span class="wc-metric-label">Range</span>
                     <span class="wc-metric-val" id="wc-range">--</span>
                 </div>
             </div>
+        </div>
+        <div id="wc-hourly-section" class="wc-hourly-section hidden">
+            <div class="wc-section-label">Hourly Forecast</div>
+            <div class="wc-hourly-list" id="wc-hourly-list"></div>
         </div>
         <div class="wc-section-label" id="wc-daily-label">7-Day Forecast</div>
         <div class="wc-daily-list" id="wc-daily-list"></div>

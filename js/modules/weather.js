@@ -1,5 +1,193 @@
 import state, { emit } from './state.js';
 
+const WEATHER_SVG_ICONS = {
+    'clear-day': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="5" fill="#fbbf24"/>
+        <circle cx="12" cy="12" r="8.5" stroke="#fbbf24" stroke-opacity="0.22" stroke-width="2"/>
+        <g stroke="#fcd34d" stroke-width="1.8" stroke-linecap="round">
+            <line x1="12" y1="2" x2="12" y2="4"/>
+            <line x1="12" y1="20" x2="12" y2="22"/>
+            <line x1="2" y1="12" x2="4" y2="12"/>
+            <line x1="20" y1="12" x2="22" y2="12"/>
+            <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/>
+            <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/>
+            <line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/>
+            <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/>
+        </g>
+    </svg>`,
+    'clear-night': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z" fill="#e2e8f0"/>
+        <path d="M17.5 5.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z" fill="#93c5fd"/>
+        <circle cx="14.5" cy="9.5" r="0.8" fill="#bae6fd"/>
+    </svg>`,
+    'mainly-clear-day': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="9.5" cy="9.5" r="4.2" fill="#fbbf24"/>
+        <g stroke="#fcd34d" stroke-width="1.6" stroke-linecap="round">
+            <line x1="9.5" y1="2.5" x2="9.5" y2="4"/>
+            <line x1="2.5" y1="9.5" x2="4" y2="9.5"/>
+            <line x1="4.5" y1="4.5" x2="5.6" y2="5.6"/>
+            <line x1="14.5" y1="4.5" x2="13.4" y2="5.6"/>
+            <line x1="4.5" y1="14.5" x2="5.6" y2="13.4"/>
+        </g>
+        <path d="M10.5 18.5h7.2a3.3 3.3 0 0 0 .4-6.58A4.6 4.6 0 0 0 9.4 11a3.6 3.6 0 0 0 1.1 7.5Z" fill="#f1f5f9"/>
+    </svg>`,
+    'partly-cloudy-day': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="16" cy="8" r="3.6" fill="#fbbf24"/>
+        <g stroke="#fcd34d" stroke-width="1.5" stroke-linecap="round">
+            <line x1="16" y1="2" x2="16" y2="3.2"/>
+            <line x1="22" y1="8" x2="20.8" y2="8"/>
+            <line x1="20.2" y1="3.8" x2="19.3" y2="4.7"/>
+            <line x1="11.8" y1="3.8" x2="12.7" y2="4.7"/>
+        </g>
+        <path d="M6.8 19h10.4a3.6 3.6 0 0 0 .35-7.18A5 5 0 0 0 8 10.6 4.1 4.1 0 0 0 6.8 19Z" fill="#f8fafc"/>
+    </svg>`,
+    'cloudy': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M9.5 14.5h8.2a3 3 0 0 0 .35-5.98A4.2 4.2 0 0 0 10 7.6a3.4 3.4 0 0 0-.5 6.9Z" fill="#94a3b8" fill-opacity="0.65"/>
+        <path d="M6.5 19h10.5a3.5 3.5 0 0 0 .38-6.98A4.9 4.9 0 0 0 8 10.7 4.1 4.1 0 0 0 6.5 19Z" fill="#e2e8f0"/>
+    </svg>`,
+    'fog': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6.5 12.2H17.4a2.7 2.7 0 0 0 .45-5.36A4.2 4.2 0 0 0 9.6 5.9a3.5 3.5 0 0 0-3.1 6.3Z" fill="#cbd5e1" fill-opacity="0.88"/>
+        <g stroke-width="1.7" stroke-linecap="round">
+            <line x1="3.5" y1="15.1" x2="15.5" y2="15.1" stroke="#e2e8f0" stroke-opacity="0.88"/>
+            <line x1="18" y1="15.1" x2="20.5" y2="15.1" stroke="#94a3b8" stroke-opacity="0.65"/>
+            <line x1="5.5" y1="18" x2="20.2" y2="18" stroke="#94a3b8" stroke-opacity="0.82"/>
+            <line x1="4.2" y1="20.9" x2="11.8" y2="20.9" stroke="#cbd5e1" stroke-opacity="0.58"/>
+            <line x1="14.5" y1="20.9" x2="18.6" y2="20.9" stroke="#94a3b8" stroke-opacity="0.48"/>
+        </g>
+    </svg>`,
+    'rain-light': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="16.5" cy="7" r="3" fill="#fbbf24"/>
+        <path d="M6.5 15.5h10.5a3.3 3.3 0 0 0 .35-6.58A4.6 4.6 0 0 0 8.5 7.8a3.8 3.8 0 0 0-2 7.7Z" fill="#e2e8f0"/>
+        <g stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round">
+            <line x1="9" y1="18" x2="8" y2="20.8"/>
+            <line x1="14" y1="18" x2="13" y2="20.8"/>
+        </g>
+    </svg>`,
+    'rain': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6.5 15.5h10.7a3.4 3.4 0 0 0 .35-6.78A4.7 4.7 0 0 0 8.4 7.6a3.9 3.9 0 0 0-1.9 7.9Z" fill="#cbd5e1"/>
+        <g stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round">
+            <line x1="8" y1="17.8" x2="6.8" y2="21"/>
+            <line x1="12.2" y1="17.8" x2="11" y2="21"/>
+            <line x1="16.4" y1="17.8" x2="15.2" y2="21"/>
+        </g>
+    </svg>`,
+    'snow-light': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6.5 15.5h10.7a3.4 3.4 0 0 0 .35-6.78A4.7 4.7 0 0 0 8.4 7.6a3.9 3.9 0 0 0-1.9 7.9Z" fill="#e2e8f0"/>
+        <circle cx="8.5" cy="18.6" r="1.2" fill="#bae6fd"/>
+        <circle cx="12.5" cy="20.2" r="1.2" fill="#7dd3fc"/>
+        <circle cx="16" cy="18.4" r="1.2" fill="#bae6fd"/>
+    </svg>`,
+    'snow': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6.5 14.5h10.7a3.4 3.4 0 0 0 .35-6.78A4.7 4.7 0 0 0 8.4 6.6a3.9 3.9 0 0 0-1.9 7.9Z" fill="#e2e8f0"/>
+        <circle cx="7.8" cy="17.6" r="1.25" fill="#7dd3fc"/>
+        <circle cx="12" cy="17.8" r="1.25" fill="#bae6fd"/>
+        <circle cx="16.2" cy="17.6" r="1.25" fill="#7dd3fc"/>
+        <circle cx="9.8" cy="20.6" r="1.1" fill="#bae6fd"/>
+        <circle cx="14.2" cy="20.6" r="1.1" fill="#7dd3fc"/>
+    </svg>`,
+    'sleet': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6.5 15h10.7a3.4 3.4 0 0 0 .35-6.78A4.7 4.7 0 0 0 8.4 7.1a3.9 3.9 0 0 0-1.9 7.9Z" fill="#cbd5e1"/>
+        <line x1="8.5" y1="17.4" x2="7.4" y2="20.6" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="12.4" cy="19" r="1.25" fill="#bae6fd"/>
+        <line x1="16" y1="17.4" x2="14.9" y2="20.6" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`,
+    'thunderstorm': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6.5 15h10.7a3.4 3.4 0 0 0 .35-6.78A4.7 4.7 0 0 0 8.4 7.1a3.9 3.9 0 0 0-1.9 7.9Z" fill="#cbd5e1"/>
+        <path d="M12.8 14.5l-2.6 4h2.4l-1.2 3.5 3.8-4.7h-2.4l1.3-2.8h-1.3Z" fill="#fbbf24"/>
+    </svg>`,
+    'offline': `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6.5 17h10.7a3.4 3.4 0 0 0 .35-6.78A4.7 4.7 0 0 0 8.4 9.1a3.9 3.9 0 0 0-1.9 7.9Z" fill="#94a3b8" fill-opacity="0.7"/>
+        <line x1="5" y1="5" x2="19" y2="19" stroke="#f87171" stroke-width="2" stroke-linecap="round"/>
+    </svg>`
+};
+
+function resolveIconKey(iconOrEmoji, desc = '') {
+    const d = String(desc || '').toLowerCase();
+    const e = String(iconOrEmoji || '').trim();
+    if (WEATHER_SVG_ICONS[e]) return e;
+    if (e === '❌') return 'offline';
+    if (d.includes('thunder')) return 'thunderstorm';
+    if (d.includes('sleet')) return 'sleet';
+    if (d.includes('light snow') || d.includes('snow grains') || d.includes('snow showers')) return 'snow-light';
+    if (d.includes('snow') || d.includes('blizzard')) return 'snow';
+    if (d.includes('fog') || d.includes('mist')) return 'fog';
+    if (d.includes('light rain') || d.includes('drizzle') || d.includes('showers')) return e === '🌧️' ? 'rain' : 'rain-light';
+    if (d.includes('rain')) return 'rain';
+    if (d.includes('mainly clear') || d.includes('fair')) return e === '🌙' ? 'clear-night' : 'mainly-clear-day';
+    if (d.includes('partly cloudy')) return e === '☁️' ? 'cloudy' : 'partly-cloudy-day';
+    if (d.includes('overcast') || d.includes('cloudy')) return 'cloudy';
+    if (d.includes('night') || e === '🌙') return 'clear-night';
+    if (e === '⛈️') return 'thunderstorm';
+    if (e === '❄️') return 'snow';
+    if (e === '🌨️') return 'snow-light';
+    if (e === '🌧️') return 'rain';
+    if (e === '🌦️') return 'rain-light';
+    if (e === '🌁' || e === '🌫️') return 'fog';
+    if (e === '☁️') return 'cloudy';
+    if (e === '⛅') return 'partly-cloudy-day';
+    if (e === '🌤️') return 'mainly-clear-day';
+    return 'clear-day';
+}
+
+function renderWeatherSvg(el, iconKey, fallbackEmoji = '', desc = '') {
+    if (!el) return;
+    const key = resolveIconKey(iconKey || fallbackEmoji, desc);
+    const svg = WEATHER_SVG_ICONS[key] || WEATHER_SVG_ICONS['clear-day'];
+    el.innerHTML = svg;
+}
+
+function getTempColorHex(tempVal, isFahrenheit) {
+    const tC = isFahrenheit ? ((Number(tempVal) - 32) * 5) / 9 : Number(tempVal);
+    if (isNaN(tC)) return '#60a5fa';
+    const stops = [
+        [-20, [96, 165, 250]],
+        [-5, [56, 189, 248]],
+        [6, [45, 212, 191]],
+        [16, [250, 204, 21]],
+        [25, [251, 146, 60]],
+        [34, [244, 63, 94]]
+    ];
+    if (tC <= stops[0][0]) return `rgb(${stops[0][1].join(',')})`;
+    if (tC >= stops[stops.length - 1][0]) return `rgb(${stops[stops.length - 1][1].join(',')})`;
+    for (let i = 0; i < stops.length - 1; i++) {
+        const [t0, c0] = stops[i];
+        const [t1, c1] = stops[i + 1];
+        if (tC >= t0 && tC <= t1) {
+            const p = (tC - t0) / (t1 - t0);
+            const r = Math.round(c0[0] + (c1[0] - c0[0]) * p);
+            const g = Math.round(c0[1] + (c1[1] - c0[1]) * p);
+            const b = Math.round(c0[2] + (c1[2] - c0[2]) * p);
+            return `rgb(${r},${g},${b})`;
+        }
+    }
+    return '#60a5fa';
+}
+
+function computeFeelsLikeC(tempC, windMs, humidityPct) {
+    if (tempC == null || isNaN(tempC)) return null;
+    const t = Number(tempC);
+    const vMs = windMs != null && !isNaN(windMs) ? Number(windMs) : 0;
+    const vKmh = vMs * 3.6;
+    const rh = humidityPct != null && !isNaN(humidityPct) ? Number(humidityPct) : 50;
+
+    if (t <= 10 && vKmh > 4.8) {
+        return 13.12 + 0.6215 * t - 11.37 * Math.pow(vKmh, 0.16) + 0.3965 * t * Math.pow(vKmh, 0.16);
+    }
+    if (t >= 27 && rh >= 40) {
+        const tF = (t * 9) / 5 + 32;
+        const hiF = -42.379 + 2.04901523 * tF + 10.14333127 * rh - 0.22475541 * tF * rh
+            - 0.00683783 * tF * tF - 0.05481717 * rh * rh + 0.00122874 * tF * tF * rh
+            + 0.00085282 * tF * rh * rh - 0.00000199 * tF * tF * rh * rh;
+        return ((hiF - 32) * 5) / 9;
+    }
+    return t;
+}
+
+function formatHourLabel(date) {
+    if (!(date instanceof Date) || isNaN(date)) return '';
+    return `${String(date.getHours()).padStart(2, '0')}:00`;
+}
+
 export function getForecastUrl(provider, city, lat, lon) {
     const encodedCity = encodeURIComponent((city || '').trim());
     const key = String(provider || '').toLowerCase();
@@ -138,7 +326,7 @@ export function parseWeatherCondition(code, provider = 'openmeteo', isDay = true
             icon = "⛈️";
         }
     }
-    return { desc, icon };
+    return { desc, icon, iconKey: resolveIconKey(icon, desc) };
 }
 
 export function formatTemperature(val, isFahrenheit) {
@@ -176,27 +364,42 @@ export async function fetchIpLocation(timeoutMs = 2500) {
 }
 
 export function parseMetNorwaySymbol(symbolCode) {
-    if (!symbolCode) return { desc: 'Clear', icon: '☀️' };
+    if (!symbolCode) return { desc: 'Clear', icon: '☀️', iconKey: 'clear-day' };
     const code = String(symbolCode).toLowerCase();
     const isNight = code.includes('night');
     const isDay = !isNight;
 
+    let res;
     if (code.includes('thunder')) {
-        if (code.includes('snow')) return { desc: 'Thundersnow', icon: '⛈️' };
-        return { desc: 'Thunderstorm', icon: '⛈️' };
+        res = code.includes('snow')
+            ? { desc: 'Thundersnow', icon: '⛈️' }
+            : { desc: 'Thunderstorm', icon: '⛈️' };
+    } else if (code.includes('heavysnow')) {
+        res = { desc: 'Heavy snow', icon: '❄️' };
+    } else if (code.includes('lightsnow')) {
+        res = { desc: 'Light snow', icon: '🌨️' };
+    } else if (code.includes('snow')) {
+        res = { desc: 'Snow', icon: '❄️' };
+    } else if (code.includes('sleet')) {
+        res = { desc: 'Sleet', icon: '🌨️' };
+    } else if (code.includes('heavyrain')) {
+        res = { desc: 'Heavy rain', icon: '🌧️' };
+    } else if (code.includes('lightrain')) {
+        res = { desc: 'Light rain', icon: isDay ? '🌦️' : '🌧️' };
+    } else if (code.includes('rain')) {
+        res = { desc: 'Rain', icon: '🌧️' };
+    } else if (code.includes('fog')) {
+        res = { desc: 'Fog', icon: '🌁' };
+    } else if (code.includes('partlycloudy')) {
+        res = { desc: 'Partly cloudy', icon: isDay ? '⛅' : '☁️' };
+    } else if (code.includes('cloudy')) {
+        res = { desc: 'Cloudy', icon: '☁️' };
+    } else if (code.includes('fair')) {
+        res = { desc: 'Fair', icon: isDay ? '🌤️' : '🌙' };
+    } else {
+        res = { desc: isDay ? 'Clear sky' : 'Clear night', icon: isDay ? '☀️' : '🌙' };
     }
-    if (code.includes('heavysnow')) return { desc: 'Heavy snow', icon: '❄️' };
-    if (code.includes('lightsnow')) return { desc: 'Light snow', icon: '🌨️' };
-    if (code.includes('snow')) return { desc: 'Snow', icon: '❄️' };
-    if (code.includes('sleet')) return { desc: 'Sleet', icon: '🌨️' };
-    if (code.includes('heavyrain')) return { desc: 'Heavy rain', icon: '🌧️' };
-    if (code.includes('lightrain')) return { desc: 'Light rain', icon: isDay ? '🌦️' : '🌧️' };
-    if (code.includes('rain')) return { desc: 'Rain', icon: '🌧️' };
-    if (code.includes('fog')) return { desc: 'Fog', icon: '🌁' };
-    if (code.includes('partlycloudy')) return { desc: 'Partly cloudy', icon: isDay ? '⛅' : '☁️' };
-    if (code.includes('cloudy')) return { desc: 'Cloudy', icon: '☁️' };
-    if (code.includes('fair')) return { desc: 'Fair', icon: isDay ? '🌤️' : '🌙' };
-    return { desc: isDay ? 'Clear sky' : 'Clear night', icon: isDay ? '☀️' : '🌙' };
+    return { ...res, iconKey: resolveIconKey(res.icon, res.desc) };
 }
 
 export function parseWttrIsDay(localObsDateTime) {
@@ -233,15 +436,16 @@ export async function fetchMetNorwayWeather(city, lat, lon, isFahrenheit, timeou
     const currItem = series[0];
     const currDetails = currItem.data?.instant?.details;
     const currSymbol = currItem.data?.next_1_hours?.summary?.symbol_code || currItem.data?.next_6_hours?.summary?.symbol_code;
-    const { desc, icon } = parseMetNorwaySymbol(currSymbol);
+    const { desc, icon, iconKey } = parseMetNorwaySymbol(currSymbol);
 
     let rawTemp = currDetails?.air_temperature ?? 0;
-    if (isFahrenheit) rawTemp = (rawTemp * 9/5) + 32;
+    if (isFahrenheit) rawTemp = (rawTemp * 9 / 5) + 32;
 
     return {
         temp: formatTemperature(rawTemp, isFahrenheit),
         desc,
         icon,
+        iconKey,
         city: coords.city,
         lat: coords.lat,
         lon: coords.lon
@@ -272,6 +476,7 @@ export async function fetchWttrWeather(city, lat, lon, isFahrenheit, timeoutMs =
         temp: formatTemperature(rawTemp, isFahrenheit),
         desc: descText,
         icon: condition.icon,
+        iconKey: resolveIconKey(condition.icon, descText),
         city: resolvedCity,
         lat: resolvedLat,
         lon: resolvedLon
@@ -320,36 +525,50 @@ export function parse7TimerWeather(weatherCode) {
     const isDay = !isNight;
     const base = code.replace(/(day|night)$/, '');
 
+    let res;
     switch (base) {
         case 'clear':
-            return { desc: isDay ? 'Clear sky' : 'Clear night', icon: isDay ? '☀️' : '🌙' };
+            res = { desc: isDay ? 'Clear sky' : 'Clear night', icon: isDay ? '☀️' : '🌙' };
+            break;
         case 'pcloudy':
-            return { desc: 'Partly cloudy', icon: isDay ? '⛅' : '☁️' };
+            res = { desc: 'Partly cloudy', icon: isDay ? '⛅' : '☁️' };
+            break;
         case 'mcloudy':
-            return { desc: 'Mostly cloudy', icon: '☁️' };
+            res = { desc: 'Mostly cloudy', icon: '☁️' };
+            break;
         case 'cloudy':
-            return { desc: 'Overcast', icon: '☁️' };
+            res = { desc: 'Overcast', icon: '☁️' };
+            break;
         case 'humid':
-            return { desc: 'Foggy', icon: '🌁' };
+            res = { desc: 'Foggy', icon: '🌁' };
+            break;
         case 'lightrain':
-            return { desc: 'Light rain', icon: isDay ? '🌦️' : '🌧️' };
+            res = { desc: 'Light rain', icon: isDay ? '🌦️' : '🌧️' };
+            break;
         case 'oshower':
         case 'ishower':
-            return { desc: 'Showers', icon: isDay ? '🌦️' : '🌧️' };
+            res = { desc: 'Showers', icon: isDay ? '🌦️' : '🌧️' };
+            break;
         case 'rain':
-            return { desc: 'Rain', icon: '🌧️' };
+            res = { desc: 'Rain', icon: '🌧️' };
+            break;
         case 'lightsnow':
-            return { desc: 'Light snow', icon: '🌨️' };
+            res = { desc: 'Light snow', icon: '🌨️' };
+            break;
         case 'snow':
-            return { desc: 'Snow', icon: '❄️' };
+            res = { desc: 'Snow', icon: '❄️' };
+            break;
         case 'rainsnow':
-            return { desc: 'Sleet', icon: '🌨️' };
+            res = { desc: 'Sleet', icon: '🌨️' };
+            break;
         case 'ts':
         case 'tsrain':
-            return { desc: 'Thunderstorm', icon: '⛈️' };
+            res = { desc: 'Thunderstorm', icon: '⛈️' };
+            break;
         default:
-            return { desc: 'Cloudy', icon: '☁️' };
+            res = { desc: 'Cloudy', icon: '☁️' };
     }
+    return { ...res, iconKey: resolveIconKey(res.icon, res.desc) };
 }
 
 export async function fetch7TimerWeather(city, lat, lon, isFahrenheit, timeoutMs = 4500) {
@@ -368,12 +587,13 @@ export async function fetch7TimerWeather(city, lat, lon, isFahrenheit, timeoutMs
     const curr = series[0];
     let rawTemp = Number(curr.temp2m ?? 0);
     if (isFahrenheit) rawTemp = (rawTemp * 9 / 5) + 32;
-    const { desc, icon } = parse7TimerWeather(curr.weather);
+    const { desc, icon, iconKey } = parse7TimerWeather(curr.weather);
 
     return {
         temp: formatTemperature(rawTemp, isFahrenheit),
         desc,
         icon,
+        iconKey,
         city: coords.city,
         lat: coords.lat,
         lon: coords.lon
@@ -391,14 +611,15 @@ export async function fetchOpenMeteoWeather(city, lat, lon, isFahrenheit, timeou
     if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
     const data = await res.json();
     if (!data.current_weather) throw new Error("Open-Meteo empty current_weather");
-    const isDay = data.current_weather.is_day !== undefined 
-        ? Boolean(data.current_weather.is_day) 
+    const isDay = data.current_weather.is_day !== undefined
+        ? Boolean(data.current_weather.is_day)
         : (new Date().getHours() >= 6 && new Date().getHours() < 21);
-    const { desc, icon } = parseWeatherCondition(data.current_weather.weathercode, 'openmeteo', isDay);
+    const { desc, icon, iconKey } = parseWeatherCondition(data.current_weather.weathercode, 'openmeteo', isDay);
     return {
         temp: formatTemperature(data.current_weather.temperature, isFahrenheit),
         desc,
         icon,
+        iconKey,
         city: coords.city,
         lat: coords.lat,
         lon: coords.lon
@@ -419,7 +640,7 @@ export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeo
 
     const tempUnit = isFahrenheit ? '&temperature_unit=fahrenheit' : '';
     const windUnit = isFahrenheit ? '&wind_speed_unit=mph' : '&wind_speed_unit=ms';
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7${tempUnit}${windUnit}`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7${tempUnit}${windUnit}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
     const data = await res.json();
@@ -429,6 +650,33 @@ export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeo
 
     const isDay = curr.is_day !== undefined ? Boolean(curr.is_day) : true;
     const cond = parseWeatherCondition(curr.weather_code, 'openmeteo', isDay);
+
+    const hourlyList = [];
+    const hTimes = data.hourly?.time || [];
+    const hTemps = data.hourly?.temperature_2m || [];
+    const hCodes = data.hourly?.weather_code || [];
+    const hPrecip = data.hourly?.precipitation_probability || [];
+    const hIsDay = data.hourly?.is_day || [];
+    const currPrefix = typeof curr.time === 'string' ? curr.time.slice(0, 13) : '';
+    let startIdx = currPrefix ? hTimes.findIndex(t => String(t).slice(0, 13) >= currPrefix) : 0;
+    if (startIdx < 0) startIdx = 0;
+
+    for (let i = startIdx; i < Math.min(startIdx + 24, hTimes.length); i++) {
+        const isFirst = i === startIdx;
+        const tStr = String(hTimes[i] || '');
+        const hourLabel = isFirst ? 'Now' : (tStr.includes('T') ? tStr.split('T')[1].slice(0, 5) : tStr);
+        const hDay = hIsDay[i] !== undefined ? Boolean(hIsDay[i]) : true;
+        const hCond = parseWeatherCondition(hCodes[i] ?? 0, 'openmeteo', hDay);
+        const pProb = hPrecip[i] != null ? Math.round(Number(hPrecip[i])) : null;
+        hourlyList.push({
+            time: hourLabel,
+            isNow: isFirst,
+            icon: isFirst ? cond.icon : hCond.icon,
+            iconKey: isFirst ? cond.iconKey : hCond.iconKey,
+            temp: formatTemperature(isFirst ? curr.temperature_2m : hTemps[i], isFahrenheit),
+            precip: pProb != null && pProb >= 15 ? `${pProb}%` : ''
+        });
+    }
 
     const dailyList = [];
     const dailyTimes = data.daily?.time || [];
@@ -445,6 +693,7 @@ export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeo
             day: dayLabel,
             date: formatShortDate(dDate),
             icon: dCond.icon,
+            iconKey: dCond.iconKey,
             desc: dCond.desc,
             minTemp: formatTemperature(dailyMin[i], isFahrenheit),
             maxTemp: formatTemperature(dailyMax[i], isFahrenheit),
@@ -458,21 +707,27 @@ export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeo
     const windSpeedVal = curr.wind_speed_10m != null ? `${Math.round(curr.wind_speed_10m)}${windSpeedSuffix}` : '--';
     const minDayTemp = dailyMin[0] != null ? formatTemperature(dailyMin[0], isFahrenheit) : '--';
     const maxDayTemp = dailyMax[0] != null ? formatTemperature(dailyMax[0], isFahrenheit) : '--';
+    const feelsLike = curr.apparent_temperature != null ? formatTemperature(curr.apparent_temperature, isFahrenheit) : null;
 
     return {
         provider: 'Open-Meteo',
+        isFahrenheit,
         city: coords.city || 'Local',
         lat: coords.lat,
         lon: coords.lon,
         current: {
             temp: formatTemperature(curr.temperature_2m, isFahrenheit),
+            tempVal: Number(curr.temperature_2m),
+            feelsLike,
             desc: cond.desc,
             icon: cond.icon,
+            iconKey: cond.iconKey,
             wind: windSpeedVal,
             humidity: currentHumidityVal,
             minTemp: minDayTemp,
             maxTemp: maxDayTemp
         },
+        hourly: hourlyList,
         daily: dailyList
     };
 }
@@ -498,8 +753,28 @@ export async function fetchMetNorwayDetailed(city, lat, lon, isFahrenheit, timeo
     const currSymbol = currItem.data?.next_1_hours?.summary?.symbol_code || currItem.data?.next_6_hours?.summary?.symbol_code;
     const currCond = parseMetNorwaySymbol(currSymbol);
 
-    let rawCurrTemp = currDetails?.air_temperature ?? 0;
-    if (isFahrenheit) rawCurrTemp = (rawCurrTemp * 9/5) + 32;
+    const rawCurrTempC = currDetails?.air_temperature ?? 0;
+    const rawCurrTemp = isFahrenheit ? (rawCurrTempC * 9 / 5) + 32 : rawCurrTempC;
+
+    const hourlyList = [];
+    for (let i = 0; i < Math.min(24, series.length); i++) {
+        const item = series[i];
+        let t = item.data?.instant?.details?.air_temperature;
+        if (t == null) continue;
+        if (isFahrenheit) t = (t * 9 / 5) + 32;
+        const sym = item.data?.next_1_hours?.summary?.symbol_code || item.data?.next_6_hours?.summary?.symbol_code;
+        const hCond = parseMetNorwaySymbol(sym);
+        const precipAmt = item.data?.next_1_hours?.details?.precipitation_amount;
+        const isFirst = hourlyList.length === 0;
+        hourlyList.push({
+            time: isFirst ? 'Now' : formatHourLabel(new Date(item.time)),
+            isNow: isFirst,
+            icon: isFirst ? currCond.icon : hCond.icon,
+            iconKey: isFirst ? currCond.iconKey : hCond.iconKey,
+            temp: formatTemperature(isFirst ? rawCurrTemp : t, isFahrenheit),
+            precip: precipAmt != null && precipAmt >= 0.2 ? `${precipAmt.toFixed(1)}mm` : ''
+        });
+    }
 
     const daysMap = new Map();
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -509,7 +784,7 @@ export async function fetchMetNorwayDetailed(city, lat, lon, isFahrenheit, timeo
         const dayKey = `${itemDate.getFullYear()}-${String(itemDate.getMonth() + 1).padStart(2, '0')}-${String(itemDate.getDate()).padStart(2, '0')}`;
         let t = item.data?.instant?.details?.air_temperature;
         if (t == null) continue;
-        if (isFahrenheit) t = (t * 9/5) + 32;
+        if (isFahrenheit) t = (t * 9 / 5) + 32;
 
         const sym = item.data?.next_6_hours?.summary?.symbol_code || item.data?.next_1_hours?.summary?.symbol_code || item.data?.next_12_hours?.summary?.symbol_code;
 
@@ -538,6 +813,7 @@ export async function fetchMetNorwayDetailed(city, lat, lon, isFahrenheit, timeo
             day: dayLabel,
             date: formatShortDate(dDate),
             icon: dCond.icon,
+            iconKey: dCond.iconKey,
             desc: dCond.desc,
             minTemp: formatTemperature(entry.min, isFahrenheit),
             maxTemp: formatTemperature(entry.max, isFahrenheit),
@@ -548,29 +824,40 @@ export async function fetchMetNorwayDetailed(city, lat, lon, isFahrenheit, timeo
     }
 
     const rawWind = currDetails?.wind_speed ?? 0;
-    const windSpeedVal = isFahrenheit 
+    const windSpeedVal = isFahrenheit
         ? `${Math.round(rawWind * 2.237)} mph`
         : `${Math.round(rawWind)} m/s`;
-    const humidityVal = currDetails?.relative_humidity != null 
-        ? `${Math.round(currDetails.relative_humidity)}%` 
+    const humidityNum = currDetails?.relative_humidity;
+    const humidityVal = humidityNum != null
+        ? `${Math.round(humidityNum)}%`
         : '--';
+
+    const feelsLikeC = computeFeelsLikeC(rawCurrTempC, rawWind, humidityNum);
+    const feelsLikeVal = feelsLikeC != null
+        ? formatTemperature(isFahrenheit ? (feelsLikeC * 9 / 5) + 32 : feelsLikeC, isFahrenheit)
+        : null;
 
     const todayEntry = dailyList[0];
 
     return {
         provider: 'MET Norway',
+        isFahrenheit,
         city: coords.city || 'Local',
         lat: coords.lat,
         lon: coords.lon,
         current: {
             temp: formatTemperature(rawCurrTemp, isFahrenheit),
+            tempVal: Number(rawCurrTemp),
+            feelsLike: feelsLikeVal,
             desc: currCond.desc,
             icon: currCond.icon,
+            iconKey: currCond.iconKey,
             wind: windSpeedVal,
             humidity: humidityVal,
             minTemp: todayEntry ? todayEntry.minTemp : '--',
             maxTemp: todayEntry ? todayEntry.maxTemp : '--'
         },
+        hourly: hourlyList,
         daily: dailyList
     };
 }
@@ -597,9 +884,37 @@ export async function fetchWttrDetailed(city, lat, lon, isFahrenheit, timeoutMs 
     const isDay = parseWttrIsDay(curr.localObsDateTime);
     const cond = parseWeatherCondition(curr.weatherCode, 'wttr', isDay);
     const descText = curr.weatherDesc?.[0]?.value ? curr.weatherDesc[0].value.trim() : cond.desc;
+    const currIconKey = resolveIconKey(cond.icon, descText);
     const rawTemp = isFahrenheit ? curr.temp_F : curr.temp_C;
+    const rawFeels = isFahrenheit ? curr.FeelsLikeF : curr.FeelsLikeC;
 
     const weatherDays = data.weather || [];
+    const hourlyList = [];
+    const nowMs = Date.now();
+    for (let dIdx = 0; dIdx < Math.min(2, weatherDays.length); dIdx++) {
+        const day = weatherDays[dIdx];
+        for (const slot of (day.hourly || [])) {
+            const hh = Math.floor(Number(slot.time || 0) / 100);
+            const slotDate = new Date(`${day.date}T${String(hh).padStart(2, '0')}:00:00`);
+            if (slotDate.getTime() < nowMs - 90 * 60 * 1000) continue;
+            const slotIsDay = hh >= 6 && hh < 21;
+            const sCond = parseWeatherCondition(slot.weatherCode || 0, 'wttr', slotIsDay);
+            const sTemp = isFahrenheit ? slot.tempF : slot.tempC;
+            const chance = Math.max(Number(slot.chanceofrain || 0), Number(slot.chanceofsnow || 0));
+            const isFirst = hourlyList.length === 0;
+            hourlyList.push({
+                time: isFirst ? 'Now' : formatHourLabel(slotDate),
+                isNow: isFirst,
+                icon: isFirst ? cond.icon : sCond.icon,
+                iconKey: isFirst ? currIconKey : sCond.iconKey,
+                temp: formatTemperature(isFirst ? rawTemp : sTemp, isFahrenheit),
+                precip: chance >= 15 ? `${chance}%` : ''
+            });
+            if (hourlyList.length >= 10) break;
+        }
+        if (hourlyList.length >= 10) break;
+    }
+
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const dailyList = [];
     for (let i = 0; i < weatherDays.length; i++) {
@@ -614,6 +929,7 @@ export async function fetchWttrDetailed(city, lat, lon, isFahrenheit, timeoutMs 
             day: dayLabel,
             date: formatShortDate(dDate),
             icon: dCond.icon,
+            iconKey: dCond.iconKey,
             desc: dCond.desc,
             minTemp: formatTemperature(minVal, isFahrenheit),
             maxTemp: formatTemperature(maxVal, isFahrenheit),
@@ -622,24 +938,29 @@ export async function fetchWttrDetailed(city, lat, lon, isFahrenheit, timeoutMs 
         });
     }
 
-    const windVal = isFahrenheit 
-        ? `${curr.windspeedMiles || 0} mph` 
+    const windVal = isFahrenheit
+        ? `${curr.windspeedMiles || 0} mph`
         : `${Math.round((curr.windspeedKmph || 0) / 3.6)} m/s`;
 
     return {
         provider: 'wttr.in',
+        isFahrenheit,
         city: resolvedCity,
         lat: resolvedLat,
         lon: resolvedLon,
         current: {
             temp: formatTemperature(rawTemp, isFahrenheit),
+            tempVal: Number(rawTemp),
+            feelsLike: rawFeels != null ? formatTemperature(rawFeels, isFahrenheit) : null,
             desc: descText,
             icon: cond.icon,
+            iconKey: currIconKey,
             wind: windVal,
             humidity: `${curr.humidity || '--'}%`,
             minTemp: dailyList[0] ? dailyList[0].minTemp : '--',
             maxTemp: dailyList[0] ? dailyList[0].maxTemp : '--'
         },
+        hourly: hourlyList,
         daily: dailyList
     };
 }
@@ -665,9 +986,23 @@ export async function fetch7TimerDetailed(city, lat, lon, isFahrenheit, timeoutM
     const series = civilData.dataseries;
     if (!Array.isArray(series) || series.length === 0) throw new Error("7Timer empty dataseries");
 
-    const curr = series[0];
-    let rawCurrTemp = Number(curr.temp2m ?? 0);
-    if (isFahrenheit) rawCurrTemp = (rawCurrTemp * 9 / 5) + 32;
+    const initStr = String(civilData.init || '');
+    let initMs = Date.now();
+    if (/^\d{10}$/.test(initStr)) {
+        const y = Number(initStr.slice(0, 4));
+        const m = Number(initStr.slice(4, 6)) - 1;
+        const d = Number(initStr.slice(6, 8));
+        const h = Number(initStr.slice(8, 10));
+        initMs = Date.UTC(y, m, d, h, 0, 0);
+    }
+
+    const nowMs = Date.now();
+    let currIdx = series.findIndex(item => (initMs + Number(item.timepoint || 0) * 3600000) >= nowMs - 90 * 60000);
+    if (currIdx < 0) currIdx = 0;
+
+    const curr = series[currIdx];
+    const rawCurrTempC = Number(curr.temp2m ?? 0);
+    const rawCurrTemp = isFahrenheit ? (rawCurrTempC * 9 / 5) + 32 : rawCurrTempC;
     const currCond = parse7TimerWeather(curr.weather);
 
     const beaufortMs = { 1: 1, 2: 3, 3: 5, 4: 7, 5: 10, 6: 12, 7: 16, 8: 19 };
@@ -678,7 +1013,30 @@ export async function fetch7TimerDetailed(city, lat, lon, isFahrenheit, timeoutM
         : `${windMs} m/s`;
 
     const rhRaw = curr.rh2m != null ? String(curr.rh2m).trim() : '--';
+    const rhNum = parseFloat(rhRaw);
     const humidityVal = rhRaw === '--' ? '--' : (rhRaw.endsWith('%') ? rhRaw : `${rhRaw}%`);
+
+    const feelsLikeC = computeFeelsLikeC(rawCurrTempC, windMs, isNaN(rhNum) ? 50 : rhNum);
+    const feelsLikeVal = feelsLikeC != null
+        ? formatTemperature(isFahrenheit ? (feelsLikeC * 9 / 5) + 32 : feelsLikeC, isFahrenheit)
+        : null;
+
+    const hourlyList = [];
+    for (let i = currIdx; i < Math.min(currIdx + 10, series.length); i++) {
+        const pt = series[i];
+        const ptDate = new Date(initMs + Number(pt.timepoint || 0) * 3600000);
+        const hCond = parse7TimerWeather(pt.weather);
+        let hTemp = Number(pt.temp2m ?? 0);
+        if (isFahrenheit) hTemp = (hTemp * 9 / 5) + 32;
+        hourlyList.push({
+            time: i === currIdx ? 'Now' : formatHourLabel(ptDate),
+            isNow: i === currIdx,
+            icon: hCond.icon,
+            iconKey: hCond.iconKey,
+            temp: formatTemperature(hTemp, isFahrenheit),
+            precip: pt.prec_type && pt.prec_type !== 'none' ? pt.prec_type : ''
+        });
+    }
 
     const dailyList = [];
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -703,6 +1061,7 @@ export async function fetch7TimerDetailed(city, lat, lon, isFahrenheit, timeoutM
                     day: dayLabel,
                     date: formatShortDate(dDate),
                     icon: dCond.icon,
+                    iconKey: dCond.iconKey,
                     desc: dCond.desc,
                     minTemp: formatTemperature(minVal, isFahrenheit),
                     maxTemp: formatTemperature(maxVal, isFahrenheit),
@@ -717,18 +1076,23 @@ export async function fetch7TimerDetailed(city, lat, lon, isFahrenheit, timeoutM
 
     return {
         provider: '7Timer!',
+        isFahrenheit,
         city: coords.city || 'Local',
         lat: coords.lat,
         lon: coords.lon,
         current: {
             temp: formatTemperature(rawCurrTemp, isFahrenheit),
+            tempVal: Number(rawCurrTemp),
+            feelsLike: feelsLikeVal,
             desc: currCond.desc,
             icon: currCond.icon,
+            iconKey: currCond.iconKey,
             wind: windVal,
             humidity: humidityVal,
             minTemp: todayEntry ? todayEntry.minTemp : '--',
             maxTemp: todayEntry ? todayEntry.maxTemp : '--'
         },
+        hourly: hourlyList,
         daily: dailyList
     };
 }
@@ -786,9 +1150,12 @@ export function renderWeatherCard(data, serviceUrl) {
     const iconEl = document.getElementById('wc-current-icon');
     const tempEl = document.getElementById('wc-current-temp');
     const descEl = document.getElementById('wc-current-desc');
+    const feelsEl = document.getElementById('wc-feels-like');
     const windEl = document.getElementById('wc-wind');
     const humEl = document.getElementById('wc-humidity');
     const rangeEl = document.getElementById('wc-range');
+    const hourlySectionEl = document.getElementById('wc-hourly-section');
+    const hourlyListEl = document.getElementById('wc-hourly-list');
     const dailyLabelEl = document.getElementById('wc-daily-label');
     const dailyListEl = document.getElementById('wc-daily-list');
 
@@ -805,13 +1172,57 @@ export function renderWeatherCard(data, serviceUrl) {
     }
     if (extLink && serviceUrl) extLink.href = serviceUrl;
 
+    const isFahrenheit = Boolean(data.isFahrenheit || state.settings.weatherUnit === 'fahrenheit');
+
     if (data.current) {
-        if (iconEl) iconEl.textContent = data.current.icon || '☀️';
+        if (iconEl) renderWeatherSvg(iconEl, data.current.iconKey, data.current.icon, data.current.desc);
         if (tempEl) tempEl.textContent = data.current.temp || '--°';
         if (descEl) descEl.textContent = data.current.desc || '--';
+        if (feelsEl) {
+            feelsEl.textContent = (data.current.feelsLike && data.current.feelsLike !== data.current.temp)
+                ? `Feels like ${data.current.feelsLike}`
+                : '';
+        }
         if (windEl) windEl.textContent = data.current.wind || '--';
         if (humEl) humEl.textContent = data.current.humidity || '--';
         if (rangeEl) rangeEl.textContent = `${data.current.minTemp} / ${data.current.maxTemp}`;
+    }
+
+    if (hourlySectionEl && hourlyListEl) {
+        if (Array.isArray(data.hourly) && data.hourly.length > 0) {
+            hourlySectionEl.classList.remove('hidden');
+            const hourlyNodes = data.hourly.map((h) => {
+                const item = document.createElement('div');
+                item.className = h.isNow ? 'wc-hourly-item wc-hourly-item--now' : 'wc-hourly-item';
+
+                const timeSpan = document.createElement('span');
+                timeSpan.className = 'wc-hourly-time';
+                timeSpan.textContent = h.time || '';
+
+                const hIconSpan = document.createElement('span');
+                hIconSpan.className = 'wc-hourly-icon';
+                renderWeatherSvg(hIconSpan, h.iconKey, h.icon, '');
+
+                const hTempSpan = document.createElement('span');
+                hTempSpan.className = 'wc-hourly-temp';
+                hTempSpan.textContent = h.temp || '--°';
+
+                item.append(timeSpan, hIconSpan, hTempSpan);
+
+                if (h.precip) {
+                    const pSpan = document.createElement('span');
+                    pSpan.className = 'wc-hourly-precip';
+                    pSpan.textContent = h.precip;
+                    item.appendChild(pSpan);
+                }
+
+                return item;
+            });
+            hourlyListEl.replaceChildren(...hourlyNodes);
+            hourlyListEl.scrollLeft = 0;
+        } else {
+            hourlySectionEl.classList.add('hidden');
+        }
     }
 
     if (dailyListEl && Array.isArray(data.daily)) {
@@ -829,8 +1240,10 @@ export function renderWeatherCard(data, serviceUrl) {
             let leftPct = 0;
             let widthPct = 100;
             if (hasRange && typeof item.minVal === 'number' && typeof item.maxVal === 'number') {
-                leftPct = Math.max(0, Math.min(88, ((item.minVal - globalMin) / span) * 100));
-                widthPct = Math.max(12, Math.min(100 - leftPct, ((item.maxVal - item.minVal) / span) * 100));
+                const rawLeft = ((item.minVal - globalMin) / span) * 100;
+                const rawWidth = ((item.maxVal - item.minVal) / span) * 100;
+                widthPct = Math.max(16, Math.min(100, rawWidth));
+                leftPct = Math.max(0, Math.min(100 - widthPct, rawLeft - Math.max(0, widthPct - rawWidth) / 2));
             }
 
             const row = document.createElement('div');
@@ -853,7 +1266,7 @@ export function renderWeatherCard(data, serviceUrl) {
 
             const iconSpan = document.createElement('span');
             iconSpan.className = 'wc-daily-icon';
-            iconSpan.textContent = item.icon || '';
+            renderWeatherSvg(iconSpan, item.iconKey, item.icon, item.desc);
 
             const descSpan = document.createElement('span');
             descSpan.className = 'wc-daily-desc';
@@ -873,7 +1286,21 @@ export function renderWeatherCard(data, serviceUrl) {
             barFill.className = 'wc-daily-bar-fill';
             barFill.style.left = `${leftPct.toFixed(1)}%`;
             barFill.style.width = `${widthPct.toFixed(1)}%`;
+
+            const colorStart = getTempColorHex(item.minVal, isFahrenheit);
+            const colorEnd = getTempColorHex(item.maxVal, isFahrenheit);
+            barFill.style.background = `linear-gradient(90deg, ${colorStart}, ${colorEnd})`;
             barTrack.appendChild(barFill);
+
+            if (idx === 0 && data.current && typeof data.current.tempVal === 'number' && !isNaN(data.current.tempVal) && hasRange) {
+                const clamped = Math.max(globalMin, Math.min(globalMax, data.current.tempVal));
+                const dotPct = Math.max(4, Math.min(96, ((clamped - globalMin) / span) * 100));
+                const dot = document.createElement('div');
+                dot.className = 'wc-daily-bar-dot';
+                dot.style.left = `${dotPct.toFixed(1)}%`;
+                dot.title = `Current: ${data.current.temp}`;
+                barTrack.appendChild(dot);
+            }
 
             const maxSpan = document.createElement('span');
             maxSpan.className = 'wc-daily-max';
@@ -888,8 +1315,40 @@ export function renderWeatherCard(data, serviceUrl) {
     }
 }
 
+function syncMainWidgetFromCardData(data, serviceUrl, cityQuery, unit, provider) {
+    if (!data || !data.current) return;
+    const domWeather = document.getElementById('weather');
+    const domWeatherTemp = document.getElementById('weather-temp');
+    const domWeatherDesc = document.getElementById('weather-desc');
+    const domWeatherIcon = document.getElementById('weather-icon');
+    const displayCity = data.city || 'Local';
+
+    if (domWeatherTemp) domWeatherTemp.textContent = data.current.temp;
+    if (domWeatherDesc) domWeatherDesc.textContent = `${data.current.desc}, ${displayCity}`;
+    if (domWeatherIcon) renderWeatherSvg(domWeatherIcon, data.current.iconKey, data.current.icon, data.current.desc);
+    if (domWeather && serviceUrl) domWeather.href = serviceUrl;
+
+    try {
+        localStorage.setItem('nova_weather_cache', JSON.stringify({
+            temp: data.current.temp,
+            desc: `${data.current.desc}, ${displayCity}`,
+            icon: data.current.icon,
+            iconKey: data.current.iconKey,
+            serviceUrl,
+            city: displayCity,
+            lat: data.lat,
+            lon: data.lon,
+            timestamp: Date.now(),
+            cityQuery,
+            unit,
+            provider
+        }));
+    } catch {}
+}
+
 let isCardLoading = false;
 let weatherEventsInitialized = false;
+const DETAILED_CACHE_KEY = 'nova_detailed_weather_cache_v6';
 
 export function closeWeatherCard() {
     const card = document.getElementById('weather-card');
@@ -918,26 +1377,29 @@ export async function openWeatherCard(force = false) {
     const cityQuery = settings.weatherCity.trim();
     const provider = settings.weatherProvider || 'auto';
 
-    if (!force) {
-        const cacheRaw = localStorage.getItem('nova_detailed_weather_cache_v4');
-        if (cacheRaw) {
-            try {
-                const cached = JSON.parse(cacheRaw);
+    let staleCacheData = null;
+    const cacheRaw = localStorage.getItem(DETAILED_CACHE_KEY);
+    if (cacheRaw) {
+        try {
+            const cached = JSON.parse(cacheRaw);
+            const sameCity = (cached.cityQuery || '') === cityQuery;
+            const sameUnit = cached.unit === settings.weatherUnit;
+            const sameProvider = (cached.provider || 'auto') === provider;
+            if (sameCity && sameUnit && sameProvider && cached.data) {
+                staleCacheData = cached.data;
                 const isFresh = cached.timestamp && (Date.now() - cached.timestamp < 15 * 60 * 1000);
-                const sameCity = (cached.cityQuery || '') === cityQuery;
-                const sameUnit = cached.unit === settings.weatherUnit;
-                const sameProvider = (cached.provider || 'auto') === provider;
-                if (isFresh && sameCity && sameUnit && sameProvider && cached.data) {
+                if (!force && isFresh) {
                     const serviceUrl = getForecastUrl(cached.data.provider || provider, cached.data.city, cached.data.lat, cached.data.lon);
                     renderWeatherCard(cached.data, serviceUrl);
                     return;
                 }
-            } catch {}
-        }
+            }
+        } catch {}
     }
 
     if (isCardLoading) return;
     isCardLoading = true;
+    card.classList.add('is-loading');
     if (refreshBtn) refreshBtn.classList.add('is-spinning');
 
     let knownLat = null;
@@ -956,9 +1418,10 @@ export async function openWeatherCard(force = false) {
         const data = await fetchDetailedForecast(knownCity, knownLat, knownLon, isFahrenheit, provider);
         const serviceUrl = getForecastUrl(data.provider || provider, data.city, data.lat, data.lon);
         renderWeatherCard(data, serviceUrl);
+        syncMainWidgetFromCardData(data, serviceUrl, cityQuery, settings.weatherUnit, provider);
 
         try {
-            localStorage.setItem('nova_detailed_weather_cache_v4', JSON.stringify({
+            localStorage.setItem(DETAILED_CACHE_KEY, JSON.stringify({
                 data,
                 timestamp: Date.now(),
                 cityQuery,
@@ -967,10 +1430,16 @@ export async function openWeatherCard(force = false) {
             }));
         } catch {}
     } catch {
-        const descEl = document.getElementById('wc-current-desc');
-        if (descEl) descEl.textContent = 'Forecast unavailable';
+        if (staleCacheData) {
+            const serviceUrl = getForecastUrl(staleCacheData.provider || provider, staleCacheData.city, staleCacheData.lat, staleCacheData.lon);
+            renderWeatherCard(staleCacheData, serviceUrl);
+        } else {
+            const descEl = document.getElementById('wc-current-desc');
+            if (descEl) descEl.textContent = 'Forecast unavailable';
+        }
     } finally {
         isCardLoading = false;
+        card.classList.remove('is-loading');
         if (refreshBtn) refreshBtn.classList.remove('is-spinning');
     }
 }
@@ -995,6 +1464,7 @@ export function initWeatherEvents() {
     const closeBtn = document.getElementById('wc-close-btn');
     const refreshBtn = document.getElementById('wc-refresh-btn');
     const providerBadge = document.getElementById('wc-provider-badge');
+    const hourlyListEl = document.getElementById('wc-hourly-list');
 
     if (domWeather) {
         domWeather.addEventListener('click', (e) => {
@@ -1003,10 +1473,20 @@ export function initWeatherEvents() {
         });
     }
 
+    if (hourlyListEl) {
+        hourlyListEl.addEventListener('wheel', (e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.preventDefault();
+                hourlyListEl.scrollLeft += e.deltaY;
+            }
+        }, { passive: false });
+    }
+
     if (providerBadge) {
         const providerCycle = ['openmeteo', 'metno', '7timer', 'wttr'];
         providerBadge.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (isCardLoading) return;
             const settingProvider = state.settings.weatherProvider || 'auto';
             const current = settingProvider === 'auto'
                 ? (providerBadge.dataset.providerKey || 'openmeteo')
@@ -1014,7 +1494,7 @@ export function initWeatherEvents() {
             const idx = providerCycle.indexOf(current);
             const nextProvider = providerCycle[(idx + 1) % providerCycle.length];
             emit('weather:setProvider', nextProvider);
-            localStorage.removeItem('nova_detailed_weather_cache_v4');
+            localStorage.removeItem(DETAILED_CACHE_KEY);
             providerBadge.textContent = '...';
             openWeatherCard(true);
         });
@@ -1023,9 +1503,8 @@ export function initWeatherEvents() {
     if (refreshBtn) {
         refreshBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            localStorage.removeItem('nova_detailed_weather_cache_v4');
+            localStorage.removeItem(DETAILED_CACHE_KEY);
             openWeatherCard(true);
-            updateWeather(true);
         });
     }
 
@@ -1086,7 +1565,7 @@ export async function updateWeather(force = false) {
                 if (cached.icon === '🌫️') cached.icon = '🌁';
                 domWeatherTemp.textContent = cached.temp;
                 domWeatherDesc.textContent = cached.desc;
-                domWeatherIcon.textContent = cached.icon;
+                renderWeatherSvg(domWeatherIcon, cached.iconKey, cached.icon, cached.desc);
                 if (cached.serviceUrl) domWeather.href = cached.serviceUrl;
                 domWeather.classList.remove('hidden');
                 return;
@@ -1163,7 +1642,7 @@ export async function updateWeather(force = false) {
 
         domWeatherTemp.textContent = weatherData.temp;
         domWeatherDesc.textContent = `${weatherData.desc}, ${displayCity}`;
-        domWeatherIcon.textContent = weatherData.icon;
+        renderWeatherSvg(domWeatherIcon, weatherData.iconKey, weatherData.icon, weatherData.desc);
         domWeather.href = serviceUrl;
         domWeather.classList.remove('hidden');
 
@@ -1172,6 +1651,7 @@ export async function updateWeather(force = false) {
                 temp: weatherData.temp,
                 desc: `${weatherData.desc}, ${displayCity}`,
                 icon: weatherData.icon,
+                iconKey: weatherData.iconKey,
                 serviceUrl,
                 city: displayCity,
                 lat: weatherData.lat,
@@ -1185,7 +1665,7 @@ export async function updateWeather(force = false) {
     } catch {
         if (!localStorage.getItem('nova_weather_cache')) {
             domWeatherDesc.textContent = "Weather offline";
-            domWeatherIcon.textContent = "❌";
+            renderWeatherSvg(domWeatherIcon, 'offline', '❌', '');
             domWeather.classList.remove('hidden');
         }
     }
