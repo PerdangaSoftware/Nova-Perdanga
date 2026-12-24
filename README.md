@@ -17,7 +17,7 @@
   <br>
   <div align="center">
     <a href="assets/screenshots/nova-perdanga-search.png">
-      <img src="assets/screenshots/nova-perdanga-search.png?raw=true" alt="Smart Search & Real-Time Suggestions" width="100%">
+      <img src="assets/screenshots/nova-perdanga-search.png?raw=true" alt="Smart Search & Real-Time Suggestions" width="540">
     </a>
   </div>
 </details>
@@ -46,14 +46,14 @@
   <div align="center">
     <table>
       <tr>
-        <td align="center" valign="middle" width="60%">
+        <td align="center" valign="middle" width="56%">
           <a href="assets/screenshots/nova-perdanga-weather.png">
-            <img src="assets/screenshots/nova-perdanga-weather.png?raw=true" alt="Live Weather & Clock Widget" width="100%">
+            <img src="assets/screenshots/nova-perdanga-weather.png?raw=true" alt="Live Weather & Clock Widget" width="380">
           </a>
         </td>
-        <td align="center" valign="middle" width="40%">
+        <td align="center" valign="middle" width="44%">
           <a href="assets/screenshots/nova-perdanga-weather-settings.png">
-            <img src="assets/screenshots/nova-perdanga-weather-settings.png?raw=true" alt="Weather & Greetings Settings" width="100%">
+            <img src="assets/screenshots/nova-perdanga-weather-settings.png?raw=true" alt="Weather & Greetings Settings" width="280">
           </a>
         </td>
       </tr>
