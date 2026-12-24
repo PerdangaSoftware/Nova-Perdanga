@@ -14,7 +14,7 @@ export function initSearch() {
     let currentSuggestions = [];
     let originalQuery = '';
     let isBangSuggestions = false;
-    
+
     let currentAbortController = null;
     const suggestionCache = new Map();
 
@@ -99,6 +99,15 @@ export function initSearch() {
         }[m]));
     };
 
+    const openTargetUrl = (url, newTab = false) => {
+        if (!url) return;
+        if (newTab) {
+            window.open(url, '_blank', 'noopener,noreferrer');
+        } else {
+            window.location.href = url;
+        }
+    };
+
     const toggleClearBtn = () => {
         if (searchInput.value.length > 0) {
             searchClearBtn.classList.remove('hide');
@@ -122,9 +131,9 @@ export function initSearch() {
         const trimmedQuery = query ? query.trim() : '';
         const hasSearch = Boolean(trimmedQuery && typeof bang.searchUrl === 'function');
         const targetText = hasSearch
-            ? `Search "${escapeHtml(trimmedQuery)}" on ${escapeHtml(bang.name)} ↗`
-            : `${escapeHtml(bang.desc)} ↗`;
-        const actionText = hasSearch ? 'Search ↵' : 'Open ↵';
+            ? `Search "${escapeHtml(trimmedQuery)}" on ${escapeHtml(bang.name)}`
+            : escapeHtml(bang.desc);
+        const actionText = hasSearch ? 'Search ↵' : 'Open ↗';
 
         domSearchBangHud.style.setProperty('--bang-color', bang.color);
         domSearchBangHud.style.setProperty('--bang-bg', bang.bg);
@@ -137,8 +146,8 @@ export function initSearch() {
                 </div>
                 <div class="search-bang-hud-info">
                     <div class="search-bang-hud-header">
-                        <span class="search-bang-hud-badge">${escapeHtml(bang.key)}</span>
                         <span class="search-bang-hud-name">${escapeHtml(bang.name)}</span>
+                        <span class="search-bang-hud-badge">${escapeHtml(bang.key)}</span>
                     </div>
                     <div class="search-bang-hud-target">${targetText}</div>
                 </div>
@@ -156,7 +165,21 @@ export function initSearch() {
     };
 
     if (domSearchBangHud) {
-        domSearchBangHud.addEventListener('click', () => {
+        domSearchBangHud.addEventListener('mousedown', (e) => {
+            if (e.button !== 0 && e.button !== 1) return;
+            e.preventDefault();
+            if (e.button === 1 || e.ctrlKey || e.metaKey) {
+                const raw = searchInput.value.trim();
+                const spaceIdx = raw.indexOf(' ');
+                const bangKey = spaceIdx === -1 ? raw.toLowerCase() : raw.substring(0, spaceIdx).toLowerCase();
+                const query = spaceIdx === -1 ? '' : raw.substring(spaceIdx + 1).trim();
+                const bang = BANGS[bangKey];
+                if (bang) {
+                    const target = (query && typeof bang.searchUrl === 'function') ? bang.searchUrl(query) : bang.targetUrl;
+                    openTargetUrl(target, true);
+                }
+                return;
+            }
             searchForm.dispatchEvent(new Event('submit', { cancelable: true }));
         });
     }
@@ -189,14 +212,14 @@ export function initSearch() {
         if (suggestionCache.has(cacheKey)) {
             return suggestionCache.get(cacheKey);
         }
-        
+
         if (currentAbortController) currentAbortController.abort();
         currentAbortController = new AbortController();
         const signal = currentAbortController.signal;
-        
+
         try {
             let res, data, results;
-            
+
             if (engine === 'ddg') {
                 res = await fetch(`https://duckduckgo.com/ac/?q=${encodeURIComponent(trimmedQuery)}`, { signal });
                 data = await res.json();
@@ -212,12 +235,12 @@ export function initSearch() {
             }
 
             suggestionCache.set(cacheKey, results);
-            
+
             if (suggestionCache.size > 50) {
                 const firstKey = suggestionCache.keys().next().value;
                 suggestionCache.delete(firstKey);
             }
-            
+
             return results;
         } catch (e) {
             if (e.name === 'AbortError') return null;
@@ -243,8 +266,8 @@ export function initSearch() {
 
             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
             svg.setAttribute('viewBox', '0 0 24 24');
-            svg.setAttribute('width', '18');
-            svg.setAttribute('height', '18');
+            svg.setAttribute('width', '16');
+            svg.setAttribute('height', '16');
             svg.setAttribute('fill', 'none');
             svg.setAttribute('stroke', 'currentColor');
             svg.setAttribute('stroke-width', '2');
@@ -285,6 +308,7 @@ export function initSearch() {
         });
 
         domSearchSuggestions.replaceChildren(...items);
+        domSearchSuggestions.scrollTop = 0;
         domSearchSuggestions.classList.remove('hide');
     };
 
@@ -308,41 +332,51 @@ export function initSearch() {
             li.style.setProperty('--bang-bg', bang.bg);
             li.style.setProperty('--bang-border', bang.border);
 
+            const searchBtnMarkup = bang.searchUrl
+                ? `<button type="button" class="sugg-bang-search-btn" title="Search on ${escapeHtml(bang.name)}">Search</button>`
+                : '';
+
             li.innerHTML = `
                 <div class="sugg-bang-left">
                     <div class="sugg-bang-icon">
                         ${bang.icon}
                     </div>
                     <div class="sugg-bang-info">
-                        <div class="sugg-bang-title-row">
-                            <span class="sugg-bang-badge">${escapeHtml(bang.key)}</span>
-                            <span class="sugg-bang-name">${escapeHtml(bang.name)}</span>
-                        </div>
+                        <span class="sugg-bang-name">${escapeHtml(bang.name)}</span>
                         <span class="sugg-bang-desc">${escapeHtml(bang.desc)}</span>
                     </div>
                 </div>
-                <div class="sugg-bang-arrow" title="Open ${escapeHtml(bang.name)}">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="7" y1="17" x2="17" y2="7"></line>
-                        <polyline points="7 7 17 7 17 17"></polyline>
-                    </svg>
+                <div class="sugg-bang-right">
+                    ${searchBtnMarkup}
+                    <span class="sugg-bang-badge">${escapeHtml(bang.key)}</span>
+                    <span class="sugg-bang-arrow" title="Open ${escapeHtml(bang.name)}">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="7" y1="17" x2="17" y2="7"></line>
+                            <polyline points="7 7 17 7 17 17"></polyline>
+                        </svg>
+                    </span>
                 </div>
             `;
 
             li.addEventListener('mousedown', (e) => {
+                if (e.button !== 0 && e.button !== 1) return;
                 e.preventDefault();
-                const arrowClicked = e.target.closest('.sugg-bang-arrow');
-                if (arrowClicked) {
-                    window.location.href = bang.targetUrl;
+
+                const searchTrigger = e.target.closest('.sugg-bang-search-btn');
+                if (searchTrigger && bang.searchUrl && e.button === 0) {
+                    searchInput.value = `${bang.key} `;
+                    originalQuery = searchInput.value;
+                    toggleClearBtn();
+                    domSearchSuggestions.classList.add('hide');
+                    handleSearchInput(searchInput.value);
+                    searchInput.focus();
                     return;
                 }
-                const fillValue = bang.searchUrl ? (bang.key + ' ') : bang.key;
-                searchInput.value = fillValue;
-                originalQuery = searchInput.value;
-                toggleClearBtn();
+
+                const openInNewTab = e.button === 1 || e.ctrlKey || e.metaKey;
                 domSearchSuggestions.classList.add('hide');
-                handleSearchInput(searchInput.value);
-                searchInput.focus();
+                hideHud();
+                openTargetUrl(bang.targetUrl, openInNewTab);
             });
 
             li.addEventListener('mouseenter', () => {
@@ -353,29 +387,34 @@ export function initSearch() {
         });
 
         domSearchSuggestions.replaceChildren(...items);
+        domSearchSuggestions.scrollTop = 0;
         domSearchSuggestions.classList.remove('hide');
     };
 
     const updateSuggFocus = (index, updateInput = true) => {
         const items = domSearchSuggestions.querySelectorAll('li');
         if (!items || items.length === 0) return;
-        
+
         items.forEach(i => {
             i.classList.remove('active');
             i.setAttribute('aria-selected', 'false');
         });
-        
+
         currentSuggFocus = index;
-        
+
         if (currentSuggFocus >= items.length) currentSuggFocus = -1;
         if (currentSuggFocus < -1) currentSuggFocus = items.length - 1;
-        
+
         if (currentSuggFocus !== -1) {
-            items[currentSuggFocus].classList.add('active');
-            items[currentSuggFocus].setAttribute('aria-selected', 'true');
+            const activeItem = items[currentSuggFocus];
+            activeItem.classList.add('active');
+            activeItem.setAttribute('aria-selected', 'true');
+            activeItem.scrollIntoView({ block: 'nearest' });
             if (updateInput) {
                 if (isBangSuggestions) {
-                    searchInput.value = currentSuggestions[currentSuggFocus] + ' ';
+                    const key = currentSuggestions[currentSuggFocus];
+                    const bang = BANGS[key];
+                    searchInput.value = (bang && bang.searchUrl) ? `${key} ` : key;
                 } else {
                     searchInput.value = currentSuggestions[currentSuggFocus];
                 }
@@ -510,14 +549,14 @@ export function initSearch() {
             const bang = BANGS[bangKey];
             if (bang) {
                 const target = (query && typeof bang.searchUrl === 'function') ? bang.searchUrl(query) : bang.targetUrl;
-                window.location.href = target;
+                openTargetUrl(target, false);
                 return;
             }
         }
 
-        const engines = { 
-            google: 'https://www.google.com/search?q=', 
-            ddg: 'https://duckduckgo.com/?q=', 
+        const engines = {
+            google: 'https://www.google.com/search?q=',
+            ddg: 'https://duckduckgo.com/?q=',
             brave: 'https://search.brave.com/search?q=',
             startpage: 'https://www.startpage.com/sp/search?query=',
             qwant: 'https://www.qwant.com/?q='
