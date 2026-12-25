@@ -102,13 +102,14 @@
 - **Search Autocomplete**: Real-time suggestions.
 - **Dynamic Color Matching**: Automatically extracts the dominant background color to tint the search bar.
 - **Quick Access Shortcuts**: Optional shortcut bar positioned above or below the search bar (Small / Medium / Large), drag-and-drop reordering, local browser favicons, preset icons, and custom icon uploads.
-- **Search Bangs**: Jump directly to popular services by prefixing queries:
+- **Search Bangs**: Jump directly to popular services by prefixing queries (plus add your own custom bangs or hide built-in ones in Settings):
   - `!y <query>` → YouTube
   - `!wiki <query>` → Wikipedia (supports multilingual & Cyrillic queries)
   - `!r <query>` → Reddit
   - `!gh <query>` → GitHub
   - `!pss` → Perdanga Software Solutions (GitLab)
   - `!nova` → Nova-Perdanga (GitHub)
+  - `!p11` → Perdanga11 (GitHub)
 
 ### Keyboard Shortcuts
 
@@ -126,23 +127,24 @@
 | `Esc` | Close / Exit |
 
 ### Timer Widget
-- Draggable, collapsible floating timer with circular progress, chime alarms, and cross-tab sync.
+- Draggable, collapsible floating timer with circular progress, custom time input (click time, `−`/`+`, or scroll), chime alarms, and cross-tab sync.
 
 ### Weather & Clock
 - Multi-provider weather with automatic fallback (**Open-Meteo**, **MET Norway**, **7Timer!**, **wttr.in**) and an interactive 7-day forecast card (wind, humidity, daily temperature range).
-- Fully customizable clock (12h/24h, optional seconds), date format, and dynamic greetings.
+- Fully customizable clock (12h/24h, optional seconds), date format, and dynamic greetings with optional user name.
 
 ### Customization
-- **15 Curated Fonts + System UI (Offline)**: Outfit *(default)*, System UI (Offline), Inter, Plus Jakarta Sans, Montserrat, Manrope, Onest, Unbounded, Space Grotesk, Comfortaa, Roboto Flex, Playfair Display, Cormorant Garamond, Cinzel, JetBrains Mono, and Roboto Mono — loaded dynamically on demand.
+- **15 Curated Fonts**: Onest *(default)*, Outfit, Inter, Plus Jakarta Sans, Montserrat, Manrope, Unbounded, Space Grotesk, Comfortaa, Roboto Flex, Playfair Display, DM Serif Display, Lora, JetBrains Mono, and Fira Code — loaded dynamically on demand.
 - **Visual Controls**: Background blur, search bar blur, opacity, brightness, transition speed, and typography sizing.
 - **Live Value Badges**: Real-time numerical feedback for all sliders.
 
 ### Safe Configuration Backup & Restore
 - **Binary ZIP Export**: Back up your settings, timers, and high-resolution wallpapers into `novaperdanga_backup.zip`.
 - **Universal Importer**: Effortlessly restore settings from `.zip` backups (`STORE` and `DEFLATE`) as well as legacy `.json` files with built-in input validation.
+- **One-Click Reset**: Quickly reset all settings back to defaults while keeping local wallpapers.
 
 ## Privacy
 
 Nova-Perdanga respects your privacy:
 - **No tracking**: All data, settings, and images stay strictly inside your browser.
-- **Local favicons & on-demand fonts**: Shortcut favicons use Chrome's local Favicon API, and fonts load only for the selected family (or completely offline with `System UI`).
+- **Local favicons & on-demand fonts**: Shortcut favicons use Chrome's local Favicon API, and fonts load only for the selected family.
