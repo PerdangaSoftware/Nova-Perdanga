@@ -11,7 +11,7 @@ Nova-Perdanga 1.5/
 ├── index.html                       # Root New Tab page markup
 ├── manifest.json                    # Chrome Manifest V3 extension manifest
 ├── ARCHITECTURE.md                  # Project architecture guide (RU)
-├── ARCHITECTURE.en.md               # Project architecture guide (EN)
+├── ARCH.md                          # Project architecture guide (EN)
 ├── README.md                        # Project overview and documentation
 ├── LICENSE                          # Project license
 ├── rules.md                         # Local development rules
