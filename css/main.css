@@ -97,15 +97,16 @@ body {
     transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-#greeting { font-size: var(--greeting-size); font-weight: 400; text-shadow: var(--text-shadow); margin-bottom: 5px; min-height: calc(var(--greeting-size) * 1.2); }
+#greeting { font-size: var(--greeting-size); font-weight: 400; text-shadow: var(--text-shadow); line-height: 1.2; margin-bottom: 5px; min-height: calc(var(--greeting-size) * 1.2); }
 #time h1 { font-size: var(--clock-size); font-weight: 300; letter-spacing: -2px; text-shadow: var(--text-shadow); line-height: 1; min-height: var(--clock-size); }
-#date { font-size: var(--date-size); font-weight: 300; text-shadow: var(--text-shadow); opacity: 0.9; margin-bottom: 15px; min-height: calc(var(--date-size) * 1.2); }
+#date { font-size: var(--date-size); font-weight: 300; text-shadow: var(--text-shadow); line-height: 1.2; opacity: 0.9; margin-bottom: 15px; min-height: calc(var(--date-size) * 1.2); }
 
 #weather {
     font-size: var(--weather-size); text-shadow: var(--text-shadow); display: inline-flex; gap: 8px;
     justify-content: center; align-items: center; text-decoration: none; color: inherit; cursor: pointer;
+    line-height: 1.2;
     transition: transform 0.2s ease, opacity 0.2s ease;
-    min-height: calc(var(--weather-size) * 1.2);
+    min-height: calc(var(--weather-size) * 1.54);
 }
 #weather:hover {
     transform: translateY(-2px);
@@ -115,6 +116,9 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    width: 1.28em;
+    height: 1.28em;
+    flex-shrink: 0;
     font-size: 1.2em;
     line-height: 1;
 }
@@ -868,7 +872,7 @@ body {
     text-align: center;
     font-size: 0.72rem;
     font-weight: 500;
-    font-family: 'Roboto Mono', monospace;
+    font-family: 'Fira Code', monospace;
     padding: 3px 7px;
     border-radius: 7px;
     background: rgba(255, 255, 255, 0.07);
@@ -981,7 +985,7 @@ body {
 .search-bang-hud-badge {
     font-size: 0.72rem;
     font-weight: 500;
-    font-family: 'Roboto Mono', monospace;
+    font-family: 'Fira Code', monospace;
     padding: 2px 7px;
     border-radius: 6px;
     background: rgba(255, 255, 255, 0.08);

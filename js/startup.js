@@ -71,9 +71,9 @@
         }
 
         const GOOGLE_FONT_SPECS = {
-            'Cinzel': 'Cinzel:wght@400;500;600',
+            'Lora': 'Lora:wght@400;500',
             'Comfortaa': 'Comfortaa:wght@300;400;500',
-            'Cormorant Garamond': 'Cormorant+Garamond:ital,wght@0,400;0,500;1,400',
+            'DM Serif Display': 'DM+Serif+Display:ital@0;1',
             'Inter': 'Inter:wght@300;400;500',
             'JetBrains Mono': 'JetBrains+Mono:wght@300;400;500',
             'Manrope': 'Manrope:wght@300;400;500',
@@ -83,7 +83,7 @@
             'Playfair Display': 'Playfair+Display:wght@400;500',
             'Plus Jakarta Sans': 'Plus+Jakarta+Sans:wght@300;400;500',
             'Roboto Flex': 'Roboto+Flex:opsz,wght@8..144,300;8..144,400;8..144,500',
-            'Roboto Mono': 'Roboto+Mono:wght@300;400',
+            'Fira Code': 'Fira+Code:wght@300;400;500',
             'Space Grotesk': 'Space+Grotesk:wght@300;400;500',
             'Unbounded': 'Unbounded:wght@300;400;500'
         };

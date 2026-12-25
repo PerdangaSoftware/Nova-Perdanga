@@ -129,11 +129,14 @@ function resolveIconKey(iconOrEmoji, desc = '') {
     return 'clear-day';
 }
 
+function getWeatherSvg(iconKey, fallbackEmoji = '', desc = '') {
+    const key = resolveIconKey(iconKey || fallbackEmoji, desc);
+    return WEATHER_SVG_ICONS[key] || WEATHER_SVG_ICONS['clear-day'];
+}
+
 function renderWeatherSvg(el, iconKey, fallbackEmoji = '', desc = '') {
     if (!el) return;
-    const key = resolveIconKey(iconKey || fallbackEmoji, desc);
-    const svg = WEATHER_SVG_ICONS[key] || WEATHER_SVG_ICONS['clear-day'];
-    el.innerHTML = svg;
+    el.innerHTML = getWeatherSvg(iconKey, fallbackEmoji, desc);
 }
 
 function getTempColorHex(tempVal, isFahrenheit) {
@@ -1323,9 +1326,10 @@ function syncMainWidgetFromCardData(data, serviceUrl, cityQuery, unit, provider)
     const domWeatherIcon = document.getElementById('weather-icon');
     const displayCity = data.city || 'Local';
 
+    const iconSvg = getWeatherSvg(data.current.iconKey, data.current.icon, data.current.desc);
     if (domWeatherTemp) domWeatherTemp.textContent = data.current.temp;
     if (domWeatherDesc) domWeatherDesc.textContent = `${data.current.desc}, ${displayCity}`;
-    if (domWeatherIcon) renderWeatherSvg(domWeatherIcon, data.current.iconKey, data.current.icon, data.current.desc);
+    if (domWeatherIcon) domWeatherIcon.innerHTML = iconSvg;
     if (domWeather && serviceUrl) domWeather.href = serviceUrl;
 
     try {
@@ -1334,6 +1338,7 @@ function syncMainWidgetFromCardData(data, serviceUrl, cityQuery, unit, provider)
             desc: `${data.current.desc}, ${displayCity}`,
             icon: data.current.icon,
             iconKey: data.current.iconKey,
+            iconSvg,
             serviceUrl,
             city: displayCity,
             lat: data.lat,
@@ -1563,11 +1568,17 @@ export async function updateWeather(force = false) {
             const sameProvider = (cached.provider || 'auto') === provider;
             if (isFresh && sameCity && sameUnit && sameProvider) {
                 if (cached.icon === '🌫️') cached.icon = '🌁';
+                const iconSvg = getWeatherSvg(cached.iconKey, cached.icon, cached.desc);
                 domWeatherTemp.textContent = cached.temp;
                 domWeatherDesc.textContent = cached.desc;
-                renderWeatherSvg(domWeatherIcon, cached.iconKey, cached.icon, cached.desc);
+                domWeatherIcon.innerHTML = iconSvg;
                 if (cached.serviceUrl) domWeather.href = cached.serviceUrl;
                 domWeather.classList.remove('hidden');
+                if (cached.iconSvg !== iconSvg) {
+                    try {
+                        localStorage.setItem('nova_weather_cache', JSON.stringify({ ...cached, iconSvg }));
+                    } catch {}
+                }
                 return;
             }
         } catch {}
@@ -1639,10 +1650,11 @@ export async function updateWeather(force = false) {
 
         const displayCity = weatherData.city || initialCity || "Local";
         const serviceUrl = getForecastUrl(provider, displayCity, weatherData.lat, weatherData.lon);
+        const iconSvg = getWeatherSvg(weatherData.iconKey, weatherData.icon, weatherData.desc);
 
         domWeatherTemp.textContent = weatherData.temp;
         domWeatherDesc.textContent = `${weatherData.desc}, ${displayCity}`;
-        renderWeatherSvg(domWeatherIcon, weatherData.iconKey, weatherData.icon, weatherData.desc);
+        domWeatherIcon.innerHTML = iconSvg;
         domWeather.href = serviceUrl;
         domWeather.classList.remove('hidden');
 
@@ -1652,6 +1664,7 @@ export async function updateWeather(force = false) {
                 desc: `${weatherData.desc}, ${displayCity}`,
                 icon: weatherData.icon,
                 iconKey: weatherData.iconKey,
+                iconSvg,
                 serviceUrl,
                 city: displayCity,
                 lat: weatherData.lat,

@@ -429,7 +429,9 @@
                 const iconEl = document.getElementById('weather-icon');
                 if (tempEl && w.temp) tempEl.textContent = w.temp;
                 if (descEl && w.desc) descEl.textContent = w.desc;
-                if (iconEl && w.icon) iconEl.textContent = w.icon;
+                if (iconEl && typeof w.iconSvg === 'string' && w.iconSvg.startsWith('<svg') && !/<script|on\w+=/i.test(w.iconSvg)) {
+                    iconEl.innerHTML = w.iconSvg;
+                }
                 if (w.serviceUrl) wEl.href = w.serviceUrl;
                 wEl.classList.remove('hidden');
             }
