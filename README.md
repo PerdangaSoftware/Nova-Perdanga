@@ -46,8 +46,8 @@
   <summary><b>Offline Local Library</b></summary>
   <br>
   <div align="center">
-    <a href="assets/screenshots/nova-perdanga-dual.png">
-      <img src="assets/screenshots/nova-perdanga-dual.png?raw=true" alt="Offline Local Library" width="90%">
+    <a href="assets/screenshots/nova-perdanga-dual.png?v=1.5">
+      <img src="assets/screenshots/nova-perdanga-dual.png?raw=true&v=1.5" alt="Offline Local Library" width="90%">
     </a>
   </div>
 </details>
