@@ -23,15 +23,11 @@
 </details>
 
 <details>
-  <summary><b>Search Bangs & Custom Commands</b></summary>
+  <summary><b>Search Bangs</b></summary>
   <br>
   <div align="center">
     <a href="assets/screenshots/nova-perdanga-bangs.png?v=1.5">
       <img src="assets/screenshots/nova-perdanga-bangs.png?raw=true&v=1.5" alt="Search Bangs Menu" width="100%">
-    </a>
-    <br><br>
-    <a href="assets/screenshots/nova-perdanga-bangs-settings.png?v=1.5">
-      <img src="assets/screenshots/nova-perdanga-bangs-settings.png?raw=true&v=1.5" alt="Manage Search Bangs" width="420">
     </a>
   </div>
 </details>
@@ -57,7 +53,7 @@
 </details>
 
 <details>
-  <summary><b>Weather & Greetings</b></summary>
+  <summary><b>Weather</b></summary>
   <br>
   <div align="center">
     <a href="assets/screenshots/nova-perdanga-weather.png?v=1.5">
