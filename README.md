@@ -16,18 +16,41 @@
   <summary><b>Smart Search & Real-Time Suggestions</b></summary>
   <br>
   <div align="center">
-    <a href="assets/screenshots/nova-perdanga-search.png">
-      <img src="assets/screenshots/nova-perdanga-search.png?raw=true" alt="Smart Search & Real-Time Suggestions" width="540">
+    <a href="assets/screenshots/nova-perdanga-search.png?v=1.5">
+      <img src="assets/screenshots/nova-perdanga-search.png?raw=true&v=1.5" alt="Smart Search & Real-Time Suggestions" width="75%">
     </a>
+  </div>
+</details>
+
+<details>
+  <summary><b>Search Bangs & Custom Commands</b></summary>
+  <br>
+  <div align="center">
+    <table>
+      <tr>
+        <td align="center" valign="middle" width="58%">
+          <a href="assets/screenshots/nova-perdanga-bangs.png?v=1.5">
+            <img src="assets/screenshots/nova-perdanga-bangs.png?raw=true&v=1.5" alt="Search Bangs Menu" width="100%">
+          </a>
+        </td>
+        <td align="center" valign="middle" width="42%">
+          <a href="assets/screenshots/nova-perdanga-bangs-settings.png?v=1.5">
+            <img src="assets/screenshots/nova-perdanga-bangs-settings.png?raw=true&v=1.5" alt="Manage Search Bangs" width="100%">
+          </a>
+        </td>
+      </tr>
+    </table>
   </div>
 </details>
 
 <details>
   <summary><b>Wallhaven Hub & Color Palette Filter</b></summary>
   <br>
-  <a href="assets/screenshots/nova-perdanga-wallhaven.png?v=1.4">
-    <img src="assets/screenshots/nova-perdanga-wallhaven.png?raw=true&v=1.4" alt="Wallhaven Hub & Color Palette Filter" width="100%">
-  </a>
+  <div align="center">
+    <a href="assets/screenshots/nova-perdanga-wallhaven.png?v=1.5">
+      <img src="assets/screenshots/nova-perdanga-wallhaven.png?raw=true&v=1.5" alt="Wallhaven Hub & Color Palette Filter" width="100%">
+    </a>
+  </div>
 </details>
 
 <details>
@@ -35,7 +58,7 @@
   <br>
   <div align="center">
     <a href="assets/screenshots/nova-perdanga-dual.png">
-      <img src="assets/screenshots/nova-perdanga-dual.png?raw=true" alt="Offline Local Library" width="75%">
+      <img src="assets/screenshots/nova-perdanga-dual.png?raw=true" alt="Offline Local Library" width="85%">
     </a>
   </div>
 </details>
@@ -46,14 +69,14 @@
   <div align="center">
     <table>
       <tr>
-        <td align="center" valign="middle" width="56%">
-          <a href="assets/screenshots/nova-perdanga-weather.png">
-            <img src="assets/screenshots/nova-perdanga-weather.png?raw=true" alt="Live Weather & Clock Widget" width="380">
+        <td align="center" valign="middle" width="58%">
+          <a href="assets/screenshots/nova-perdanga-weather.png?v=1.5">
+            <img src="assets/screenshots/nova-perdanga-weather.png?raw=true&v=1.5" alt="Live Weather & Forecast Card" width="100%">
           </a>
         </td>
-        <td align="center" valign="middle" width="44%">
+        <td align="center" valign="middle" width="42%">
           <a href="assets/screenshots/nova-perdanga-weather-settings.png">
-            <img src="assets/screenshots/nova-perdanga-weather-settings.png?raw=true" alt="Weather & Greetings Settings" width="280">
+            <img src="assets/screenshots/nova-perdanga-weather-settings.png?raw=true" alt="Weather & Greetings Settings" width="100%">
           </a>
         </td>
       </tr>
@@ -65,18 +88,8 @@
   <summary><b>Draggable Floating Timer</b></summary>
   <br>
   <div align="center">
-    <a href="assets/screenshots/nova-perdanga-timer.png">
-      <img src="assets/screenshots/nova-perdanga-timer.png?raw=true" alt="Draggable Floating Timer" width="45%">
-    </a>
-  </div>
-</details>
-
-<details>
-  <summary><b>Settings</b></summary>
-  <br>
-  <div align="center">
-    <a href="assets/screenshots/nova-perdanga-settings.png">
-      <img src="assets/screenshots/nova-perdanga-settings.png?raw=true" alt="Settings" width="75%">
+    <a href="assets/screenshots/nova-perdanga-timer.png?v=1.5">
+      <img src="assets/screenshots/nova-perdanga-timer.png?raw=true&v=1.5" alt="Draggable Floating Timer" width="55%">
     </a>
   </div>
 </details>
