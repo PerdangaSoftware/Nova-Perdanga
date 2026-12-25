@@ -19,6 +19,13 @@ import {
     parseWttrIsDay,
     formatTemperature
 } from '../js/modules/weather.js';
+import {
+    normalizeBangKey,
+    normalizeBangUrl,
+    normalizeBangSearchTemplate,
+    buildSearchUrlFromTemplate,
+    getActiveBangs
+} from '../js/modules/search.js';
 
 function buildDeflateZipBlob(name, content) {
     const enc = new TextEncoder();
@@ -135,7 +142,7 @@ test('sanitizeImportedSettings blocks injections and clamps bounds', () => {
         ]
     });
 
-    assert.equal(sanitized.font, "'Outfit', sans-serif");
+    assert.equal(sanitized.font, "'Onest', sans-serif");
     assert.equal(sanitized.textColor, '#ffffff');
     assert.equal(sanitized.searchBgColor, '#123456');
     assert.equal(sanitized.wallhavenColor, '');
@@ -261,4 +268,45 @@ test('classifySettingsDiff skips UI and shortcut rerenders on transient wallpape
         classifySettingsDiff(base, { ...base, shortcuts: [{ id: '1', url: 'https://b.com' }] }),
         { uiChanged: true, shortcutsChanged: true }
     );
+});
+
+test('custom and hidden bangs normalize, validate, and merge safely', () => {
+    assert.equal(normalizeBangKey('gpt'), '!gpt');
+    assert.equal(normalizeBangKey('!GPT_4'), '!gpt_4');
+    assert.equal(normalizeBangKey('!bad key'), '');
+    assert.equal(normalizeBangUrl('chatgpt.com'), 'https://chatgpt.com');
+    assert.equal(normalizeBangUrl('javascript:alert(1)'), '');
+    assert.equal(normalizeBangSearchTemplate('translate.google.com/?text={q}'), 'https://translate.google.com/?text={q}');
+    assert.equal(normalizeBangSearchTemplate('javascript:alert(1)'), '');
+    assert.equal(buildSearchUrlFromTemplate('https://chatgpt.com/?q={q}', 'hello world'), 'https://chatgpt.com/?q=hello%20world');
+
+    const map = getActiveBangs({
+        hiddenBangs: ['!pss', '!p11'],
+        customBangs: [
+            { key: 'gpt', name: 'ChatGPT', url: 'chatgpt.com', searchUrl: 'https://chatgpt.com/?q={q}' },
+            { key: '!bad', url: 'javascript:alert(1)' }
+        ]
+    });
+    assert.equal(map['!pss'], undefined);
+    assert.equal(map['!p11'], undefined);
+    assert.ok(map['!y']);
+    assert.equal(map['!gpt'].targetUrl, 'https://chatgpt.com');
+    assert.equal(map['!gpt'].searchUrl('hi'), 'https://chatgpt.com/?q=hi');
+    assert.equal(map['!bad'], undefined);
+});
+
+test('sanitizeImportedSettings validates greetingName, customBangs, and hiddenBangs', () => {
+    const out = sanitizeImportedSettings({
+        greetingName: '  Roman  ',
+        customBangs: [
+            { key: 'oz', name: 'Ozon', url: 'ozon.ru', searchUrl: 'https://www.ozon.ru/search/?text={q}' },
+            { key: 'oz', name: 'Duplicate', url: 'https://example.com' },
+            { key: 'xss', name: 'Bad', url: 'javascript:alert(1)' }
+        ],
+        hiddenBangs: ['!pss', 'nova', '!unknown']
+    });
+    assert.equal(out.greetingName, 'Roman');
+    assert.equal(out.customBangs.length, 1);
+    assert.equal(out.customBangs[0].key, '!oz');
+    assert.deepEqual(out.hiddenBangs, ['!pss', '!nova']);
 });

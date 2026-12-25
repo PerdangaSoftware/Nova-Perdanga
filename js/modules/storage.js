@@ -194,6 +194,9 @@ export async function initSettings() {
     if (state.settings.wallhavenTopRange === undefined) state.settings.wallhavenTopRange = "1M";
     if (state.settings.wallhavenRatio === undefined) state.settings.wallhavenRatio = "";
     if (state.settings.wallhavenColor === undefined) state.settings.wallhavenColor = "";
+    if (typeof state.settings.greetingName !== 'string') state.settings.greetingName = "";
+    if (!Array.isArray(state.settings.customBangs)) state.settings.customBangs = [];
+    if (!Array.isArray(state.settings.hiddenBangs)) state.settings.hiddenBangs = [];
 
     state.activeDrawerTab = state.settings.bgType === 'local' ? 'local' : 'wallhaven';
     try {

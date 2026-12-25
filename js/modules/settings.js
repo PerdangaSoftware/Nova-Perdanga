@@ -1,12 +1,18 @@
-import state, { emit, on } from './state.js';
+import state, { defaultSettings, emit, on } from './state.js';
 import { storage, saveSnapshot } from './storage.js';
 import { updateClockAndDate } from './clock.js';
 import { updateWeather } from './weather.js';
 import { loadBackground, preCalculateNextBackground, switchToNextWallpaper } from './background.js';
 import { resetWallhavenSession, doFetchWallhaven } from './wallhaven.js';
 import { syncPreviewWithActiveWallpaper, toggleWhDrawer } from './drawer.js';
-import { applyShortcutsLayout } from './shortcuts.js';
-import { applyPalette } from './utils.js';
+import { applyShortcutsLayout, initShortcuts } from './shortcuts.js';
+import { applyPalette, showToast } from './utils.js';
+import {
+    BUILTIN_BANGS,
+    normalizeBangKey,
+    normalizeBangUrl,
+    normalizeBangSearchTemplate
+} from './search.js';
 
 export const wallhavenColors = [
     '660000', '990000', 'cc0000', 'cc3333', 'ea4c88', '993399',
@@ -91,7 +97,7 @@ export function applySettingsToDOM() {
     if (inputFont) {
         const hasOption = Array.from(inputFont.options).some(opt => opt.value === settings.font);
         if (!hasOption) {
-            settings.font = "'Outfit', sans-serif";
+            settings.font = "'Onest', sans-serif";
             storage.setSettings(state.settings);
         }
     }
@@ -190,6 +196,7 @@ export function applySettingsToDOM() {
     const weatherUnit = document.getElementById('i_weather_unit');
     const weatherProvider = document.getElementById('i_weather_provider');
     const greetingsEnable = document.getElementById('i_greetings_enable');
+    const greetingName = document.getElementById('i_greeting_name');
 
     if (timeEnable) timeEnable.checked = settings.timeEnabled;
     if (time12h) time12h.checked = settings.time12h;
@@ -200,6 +207,7 @@ export function applySettingsToDOM() {
     if (weatherUnit) weatherUnit.value = settings.weatherUnit;
     if (weatherProvider) weatherProvider.value = settings.weatherProvider || 'auto';
     if (greetingsEnable) greetingsEnable.checked = settings.greetingsEnabled;
+    if (greetingName && document.activeElement !== greetingName) greetingName.value = settings.greetingName || '';
 
     const localOrderWrap = document.getElementById('local-order-wrapper');
     if (localOrderWrap) localOrderWrap.classList.toggle('hidden', settings.bgType !== 'local');
@@ -450,6 +458,235 @@ export function initSettingsUI() {
 
     const greetingsEnable = document.getElementById('i_greetings_enable');
     if (greetingsEnable) greetingsEnable.addEventListener('change', e => updateSetting('greetingsEnabled', e.target.checked));
+
+    const greetingName = document.getElementById('i_greeting_name');
+    if (greetingName) {
+        greetingName.addEventListener('input', e => {
+            state.settings.greetingName = e.target.value.trim().slice(0, 40);
+            updateClockAndDate();
+            scheduleSettingsPersist();
+        });
+        greetingName.addEventListener('change', () => flushSettingsPersist());
+    }
+
+    const bangsModal = document.getElementById('bangs-modal');
+    const btnManageBangs = document.getElementById('b_manage_bangs');
+    const btnCloseBangs = document.getElementById('close-bangs-btn');
+    const bangAddForm = document.getElementById('bang-add-form');
+    const bangsListEl = document.getElementById('bangs-manager-list');
+
+    const createBangRow = ({ key, name, urlText, hasSearch, isHidden, actions }) => {
+        const row = document.createElement('div');
+        row.className = 'bang-manager-row' + (isHidden ? ' is-hidden' : '');
+
+        const info = document.createElement('div');
+        info.className = 'bang-manager-info';
+
+        const kbdEl = document.createElement('kbd');
+        kbdEl.textContent = key;
+
+        const textWrap = document.createElement('div');
+        textWrap.className = 'bang-manager-text';
+
+        const titleLine = document.createElement('div');
+        titleLine.className = 'bang-manager-title-line';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'bang-manager-name';
+        nameEl.textContent = name;
+        titleLine.appendChild(nameEl);
+
+        if (hasSearch) {
+            const pill = document.createElement('span');
+            pill.className = 'bang-search-pill';
+            pill.textContent = 'Search';
+            titleLine.appendChild(pill);
+        }
+
+        const urlEl = document.createElement('span');
+        urlEl.className = 'bang-manager-url';
+        urlEl.textContent = urlText;
+
+        textWrap.append(titleLine, urlEl);
+        info.append(kbdEl, textWrap);
+
+        const actionsEl = document.createElement('div');
+        actionsEl.className = 'bang-manager-actions';
+        actions.forEach(btn => actionsEl.appendChild(btn));
+
+        row.append(info, actionsEl);
+        return row;
+    };
+
+    const renderBangsManager = () => {
+        if (!bangsListEl) return;
+        const customBangs = Array.isArray(state.settings.customBangs) ? state.settings.customBangs : [];
+        const hiddenSet = new Set(Array.isArray(state.settings.hiddenBangs) ? state.settings.hiddenBangs : []);
+        const frag = document.createDocumentFragment();
+
+        if (customBangs.length > 0) {
+            const customLabel = document.createElement('div');
+            customLabel.className = 'bangs-section-label';
+            customLabel.textContent = 'Custom';
+            frag.appendChild(customLabel);
+
+            customBangs.forEach((item, index) => {
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'bang-row-btn';
+                editBtn.textContent = 'Edit';
+                editBtn.addEventListener('click', () => {
+                    const keyInput = document.getElementById('i_bang_key');
+                    const nameInput = document.getElementById('i_bang_name');
+                    const urlInput = document.getElementById('i_bang_url');
+                    const tplInput = document.getElementById('i_bang_search_tpl');
+                    if (keyInput) keyInput.value = item.key;
+                    if (nameInput) nameInput.value = item.name;
+                    if (urlInput) urlInput.value = item.url;
+                    if (tplInput) tplInput.value = item.searchUrl || '';
+                    if (keyInput) keyInput.focus();
+                });
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'bang-row-btn is-delete';
+                delBtn.textContent = 'Delete';
+                delBtn.addEventListener('click', async () => {
+                    const next = [...customBangs];
+                    next.splice(index, 1);
+                    await updateSetting('customBangs', next);
+                    renderBangsManager();
+                });
+
+                frag.appendChild(createBangRow({
+                    key: item.key,
+                    name: item.name,
+                    urlText: item.searchUrl ? `${item.url} · ${item.searchUrl}` : item.url,
+                    hasSearch: Boolean(item.searchUrl),
+                    isHidden: false,
+                    actions: [editBtn, delBtn]
+                }));
+            });
+        }
+
+        const builtinLabel = document.createElement('div');
+        builtinLabel.className = 'bangs-section-label';
+        builtinLabel.textContent = 'Built-in';
+        frag.appendChild(builtinLabel);
+
+        Object.values(BUILTIN_BANGS).forEach((bang) => {
+            const isHidden = hiddenSet.has(bang.key);
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = 'bang-row-btn' + (isHidden ? ' is-show' : '');
+            toggleBtn.textContent = isHidden ? 'Show' : 'Hide';
+            toggleBtn.addEventListener('click', async () => {
+                const next = new Set(Array.isArray(state.settings.hiddenBangs) ? state.settings.hiddenBangs : []);
+                if (next.has(bang.key)) next.delete(bang.key);
+                else next.add(bang.key);
+                await updateSetting('hiddenBangs', [...next]);
+                renderBangsManager();
+            });
+
+            frag.appendChild(createBangRow({
+                key: bang.key,
+                name: bang.name,
+                urlText: bang.desc,
+                hasSearch: Boolean(bang.searchUrl),
+                isHidden,
+                actions: [toggleBtn]
+            }));
+        });
+
+        bangsListEl.replaceChildren(frag);
+    };
+
+    if (btnManageBangs && bangsModal) {
+        btnManageBangs.addEventListener('click', () => {
+            renderBangsManager();
+            if (!bangsModal.open) bangsModal.showModal();
+        });
+    }
+    if (btnCloseBangs && bangsModal) {
+        btnCloseBangs.addEventListener('click', () => {
+            if (bangsModal.open) bangsModal.close();
+        });
+    }
+    if (bangsModal) {
+        bangsModal.addEventListener('click', (e) => {
+            if (e.target === bangsModal) bangsModal.close();
+        });
+    }
+    if (bangAddForm) {
+        bangAddForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const keyInput = document.getElementById('i_bang_key');
+            const nameInput = document.getElementById('i_bang_name');
+            const urlInput = document.getElementById('i_bang_url');
+            const tplInput = document.getElementById('i_bang_search_tpl');
+            if (!keyInput || !nameInput || !urlInput) return;
+
+            const key = normalizeBangKey(keyInput.value);
+            const url = normalizeBangUrl(urlInput.value);
+            const searchTplRaw = tplInput ? tplInput.value.trim() : '';
+            const searchUrl = searchTplRaw ? normalizeBangSearchTemplate(searchTplRaw) : '';
+
+            if (!key) {
+                showToast('Invalid command (use letters/numbers, e.g. !gpt)');
+                return;
+            }
+            if (!url) {
+                showToast('Invalid URL');
+                return;
+            }
+            if (searchTplRaw && !searchUrl) {
+                showToast('Invalid search template URL');
+                return;
+            }
+
+            const name = nameInput.value.trim().slice(0, 40) || key.slice(1).toUpperCase();
+            const current = Array.isArray(state.settings.customBangs) ? [...state.settings.customBangs] : [];
+            const existingIdx = current.findIndex(b => b.key === key);
+            const entry = searchUrl ? { key, name, url, searchUrl } : { key, name, url };
+
+            if (existingIdx !== -1) {
+                current[existingIdx] = entry;
+            } else {
+                if (current.length >= 30) {
+                    showToast('Maximum 30 custom bangs');
+                    return;
+                }
+                current.unshift(entry);
+            }
+
+            await updateSetting('customBangs', current);
+            bangAddForm.reset();
+            renderBangsManager();
+            showToast(`Bang ${key} saved`);
+        });
+    }
+
+    const btnResetDefaults = document.getElementById('b_reset_defaults');
+    if (btnResetDefaults) {
+        btnResetDefaults.addEventListener('click', async () => {
+            if (!window.confirm('Reset all settings to defaults? Local wallpapers will be kept.')) return;
+            if (persistDebounceTimer) {
+                clearTimeout(persistDebounceTimer);
+                persistDebounceTimer = null;
+            }
+            state.settings = structuredClone(defaultSettings);
+            state.activeDrawerTab = state.settings.bgType === 'local' ? 'local' : 'wallhaven';
+            await storage.setSettings(state.settings);
+            localStorage.removeItem('nova_weather_cache');
+            localStorage.removeItem('nova_detailed_weather_cache_v6');
+            applySettingsToDOM();
+            initShortcuts();
+            updateWeather(true);
+            loadBackground(false, false);
+            if (bangsModal?.open) renderBangsManager();
+            showToast('Settings reset to defaults');
+        });
+    }
     
     const weatherCity = document.getElementById('i_weather_city');
     const applyCity = () => {
@@ -483,6 +720,7 @@ export function initSettingsUI() {
     }
 
     document.addEventListener('click', (e) => {
+        if (e.target.closest('dialog')) return;
         const domSettings = document.getElementById('settings');
         const domWhDrawer = document.getElementById('wallhaven-preview-drawer');
         const showSettingsBtn = document.getElementById('show-settings');

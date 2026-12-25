@@ -70,9 +70,11 @@ export function updateClockAndDate() {
         if (hour < 12) greetText = "Good morning";
         else if (hour < 18) greetText = "Good afternoon";
         
-        if (greetText !== lastGreetStr) {
-            domGreeting.textContent = greetText;
-            lastGreetStr = greetText;
+        const name = (settings.greetingName || '').trim();
+        const fullGreet = name ? `${greetText}, ${name}` : greetText;
+        if (fullGreet !== lastGreetStr) {
+            domGreeting.textContent = fullGreet;
+            lastGreetStr = fullGreet;
         }
     } else {
         domGreeting.classList.add('hidden');

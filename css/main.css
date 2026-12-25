@@ -1,7 +1,7 @@
 :root {
     interpolate-size: allow-keywords;
     color-scheme: dark;
-    --font-family: 'Outfit', sans-serif;
+    --font-family: 'Onest', sans-serif;
     --text-color: #ffffff;
     --text-shadow: 0 1px 12px rgba(0, 0, 0, 0.4);
     --bg-blur: 0px;

@@ -91,7 +91,7 @@
         const loadNovaFont = (fontCss) => {
             const match = typeof fontCss === 'string' ? fontCss.match(/['"]([^'"]+)['"]/) : null;
             const rawName = match ? match[1] : '';
-            const fontName = GOOGLE_FONT_SPECS[rawName] ? rawName : 'Outfit';
+            const fontName = GOOGLE_FONT_SPECS[rawName] ? rawName : 'Onest';
             const spec = GOOGLE_FONT_SPECS[fontName];
             let link = document.getElementById('nova-dynamic-font');
             const href = `https://fonts.googleapis.com/css2?family=${spec}&display=block`;
@@ -111,10 +111,10 @@
         };
         window.loadNovaFont = loadNovaFont;
 
-        const rawFont = s.font || localStorage.getItem('nova_font_cache') || "'Outfit', sans-serif";
+        const rawFont = s.font || localStorage.getItem('nova_font_cache') || "'Onest', sans-serif";
         const fontMatch = typeof rawFont === 'string' ? rawFont.match(/['"]([^'"]+)['"]/) : null;
         const isKnownFont = Boolean(fontMatch && GOOGLE_FONT_SPECS[fontMatch[1]] && !/[;{}<>]/.test(rawFont));
-        const cachedFont = isKnownFont ? rawFont : "'Outfit', sans-serif";
+        const cachedFont = isKnownFont ? rawFont : "'Onest', sans-serif";
         hideCss += `:root { --font-family: ${cachedFont}; }\n`;
         loadNovaFont(cachedFont);
 

@@ -1,5 +1,5 @@
 export const defaultSettings = {
-    font: "'Outfit', sans-serif",
+    font: "'Onest', sans-serif",
     textColor: "#ffffff",
     searchAutoColor: true,
     searchBgColor: "#ffffff",
@@ -47,7 +47,10 @@ export const defaultSettings = {
     weatherCity: "",
     weatherUnit: "celsius",
     weatherProvider: "auto",
-    greetingsEnabled: true
+    greetingsEnabled: true,
+    greetingName: "",
+    customBangs: [],
+    hiddenBangs: []
 };
 
 function getInitialSettings() {
@@ -64,6 +67,9 @@ function getInitialSettings() {
                 if (!['bottom', 'top'].includes(s.shortcutsPosition)) s.shortcutsPosition = 'bottom';
                 if (!['small', 'medium', 'large'].includes(s.shortcutsSize)) s.shortcutsSize = 'medium';
                 if (!Array.isArray(s.shortcuts)) s.shortcuts = structuredClone(defaultSettings.shortcuts);
+                if (typeof s.greetingName !== 'string') s.greetingName = '';
+                if (!Array.isArray(s.customBangs)) s.customBangs = [];
+                if (!Array.isArray(s.hiddenBangs)) s.hiddenBangs = [];
                 return s;
             }
         }

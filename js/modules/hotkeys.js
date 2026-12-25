@@ -53,6 +53,9 @@ export function initHotkeys() {
         const shortcutDialog = document.getElementById('shortcut-dialog');
         if (shortcutDialog && shortcutDialog.open) return;
 
+        const bangsModal = document.getElementById('bangs-modal');
+        if (bangsModal && bangsModal.open) return;
+
         if (shortcutsModal && shortcutsModal.open) {
             if (e.key === '?' || (e.shiftKey && e.code === 'Slash')) {
                 e.preventDefault();

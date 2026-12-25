@@ -90,6 +90,7 @@
     setValue('i_engine', s.engine);
     setValue('i_bg_type', s.bgType);
     setValue('i_weather_city', s.weatherCity);
+    setValue('i_greeting_name', s.greetingName);
     setValue('i_weather_unit', s.weatherUnit);
     setValue('i_weather_provider', s.weatherProvider);
     setValue('i_text_color', s.textColor);
@@ -412,7 +413,8 @@
             let greetText = 'Good evening';
             if (hour < 12) greetText = 'Good morning';
             else if (hour < 18) greetText = 'Good afternoon';
-            greetEl.textContent = greetText;
+            const name = (s.greetingName || '').trim();
+            greetEl.textContent = name ? `${greetText}, ${name}` : greetText;
         }
     } catch {}
 

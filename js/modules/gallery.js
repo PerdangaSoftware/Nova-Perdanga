@@ -3,6 +3,12 @@ import { storage, idb } from './storage.js';
 import { createZip, parseZip, generateThumbnailMeta, base64ToBlob, showToast } from './utils.js';
 import { loadBackground, preCalculateNextBackground } from './background.js';
 import { formatUrl } from './shortcuts.js';
+import {
+    BUILTIN_BANGS,
+    normalizeBangKey,
+    normalizeBangUrl,
+    normalizeBangSearchTemplate
+} from './search.js';
 
 const VALID_PRESET_ICONS = new Set(['web', 'film', 'code', 'star', 'game', 'music', 'chat']);
 
@@ -96,6 +102,37 @@ export function sanitizeImportedSettings(raw) {
     for (const [key, min, max] of numericBounds) {
         const n = Number(s[key]);
         s[key] = Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : defaultSettings[key];
+    }
+
+    s.greetingName = typeof s.greetingName === 'string' ? s.greetingName.trim().slice(0, 40) : '';
+
+    if (Array.isArray(s.customBangs)) {
+        const seen = new Set();
+        s.customBangs = s.customBangs
+            .slice(0, 30)
+            .map((item) => {
+                if (!item || typeof item !== 'object') return null;
+                const key = normalizeBangKey(item.key);
+                const url = normalizeBangUrl(item.url);
+                if (!key || !url || seen.has(key)) return null;
+                seen.add(key);
+                const name = (typeof item.name === 'string' && item.name.trim()) ? item.name.trim().slice(0, 40) : key.slice(1).toUpperCase();
+                const searchUrl = normalizeBangSearchTemplate(item.searchUrl);
+                return searchUrl ? { key, name, url, searchUrl } : { key, name, url };
+            })
+            .filter(Boolean);
+    } else {
+        s.customBangs = [];
+    }
+
+    if (Array.isArray(s.hiddenBangs)) {
+        s.hiddenBangs = [...new Set(
+            s.hiddenBangs
+                .map(k => normalizeBangKey(k))
+                .filter(k => k && Object.prototype.hasOwnProperty.call(BUILTIN_BANGS, k))
+        )];
+    } else {
+        s.hiddenBangs = [];
     }
 
     return s;

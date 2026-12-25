@@ -96,12 +96,12 @@
             <div class="wrapper row-between">
                 <label for="i_font">Font Family</label>
                 <select id="i_font" class="dark-select">
-                    <option value="'Outfit', sans-serif" selected>Outfit</option>
+                    <option value="'Onest', sans-serif" selected>Onest</option>
+                    <option value="'Outfit', sans-serif">Outfit</option>
                     <option value="'Inter', sans-serif">Inter</option>
                     <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
                     <option value="'Montserrat', sans-serif">Montserrat</option>
                     <option value="'Manrope', sans-serif">Manrope</option>
-                    <option value="'Onest', sans-serif">Onest</option>
                     <option value="'Unbounded', sans-serif">Unbounded</option>
                     <option value="'Space Grotesk', sans-serif">Space Grotesk</option>
                     <option value="'Comfortaa', sans-serif">Comfortaa</option>
@@ -128,6 +128,11 @@
                     <option value="startpage">Startpage</option>
                     <option value="qwant">Qwant</option>
                 </select>
+            </div>
+            <hr>
+            <div class="wrapper row-between">
+                <label>Search Bangs</label>
+                <button type="button" id="b_manage_bangs" class="action-btn" style="max-width: 100px; padding: 5px 10px;">Manage</button>
             </div>
             <hr>
             <div class="wrapper row-between range-wrapper">
@@ -236,6 +241,11 @@
             <div class="wrapper row-between">
                 <label for="i_greetings_enable">Greetings</label>
                 <label class="toggle"><input type="checkbox" id="i_greetings_enable" checked><span class="toggle-slider"></span></label>
+            </div>
+            <hr>
+            <div class="wrapper row-between">
+                <label for="i_greeting_name">Your Name</label>
+                <input type="text" id="i_greeting_name" class="dark-input" placeholder="Optional" maxlength="40" autocomplete="off">
             </div>
             <hr>
             <div class="wrapper row-between range-wrapper">
@@ -383,12 +393,17 @@
 
         <div class="settings-title"><h2>Configuration</h2></div>
         <div class="param mb-15">
-            <div class="action-bar mt-10 mb-10">
-                <button type="button" id="b_export" class="action-btn">Export Config</button>
-                <label id="b_import_label" for="i_import" class="action-btn" style="margin: 0; text-align: center; cursor: pointer;">
-                    Import Config
-                </label>
-                <input type="file" id="i_import" accept=".json,.zip" hidden>
+            <div class="wrapper config-actions-wrap">
+                <div class="action-bar">
+                    <button type="button" id="b_export" class="action-btn">Export Config</button>
+                    <label id="b_import_label" for="i_import" class="action-btn" style="margin: 0; text-align: center; cursor: pointer;">
+                        Import Config
+                    </label>
+                    <input type="file" id="i_import" accept=".json,.zip" hidden>
+                </div>
+                <div class="action-bar">
+                    <button type="button" id="b_reset_defaults" class="action-btn danger-action-btn">Reset to Defaults</button>
+                </div>
             </div>
         </div>
 
@@ -687,6 +702,43 @@
                     <div class="shortcut-row"><span>Perdanga11 Repo</span><div class="keys"><kbd>!p11</kbd></div></div>
                 </div>
             </div>
+        </div>
+    </dialog>
+
+    <dialog id="bangs-modal" class="shortcuts-dialog bangs-dialog" aria-labelledby="bangs-modal-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <h3 id="bangs-modal-title">Search Bangs</h3>
+                    <p class="bang-modal-subtitle">Type <kbd>!cmd</kbd> to open a site, or <kbd>!cmd query</kbd> to search directly.</p>
+                </div>
+                <button type="button" id="close-bangs-btn" class="close-btn" aria-label="Close bangs manager">✕</button>
+            </div>
+            <form id="bang-add-form" class="bang-add-form">
+                <div class="bang-form-row">
+                    <div class="bang-field bang-field-key">
+                        <label for="i_bang_key">Command</label>
+                        <input type="text" id="i_bang_key" class="dark-input" placeholder="!gpt" maxlength="17" required autocomplete="off">
+                    </div>
+                    <div class="bang-field">
+                        <label for="i_bang_name">Name</label>
+                        <input type="text" id="i_bang_name" class="dark-input" placeholder="e.g. ChatGPT" maxlength="40" required autocomplete="off">
+                    </div>
+                </div>
+                <div class="bang-field">
+                    <label for="i_bang_url">Site URL</label>
+                    <input type="text" id="i_bang_url" class="dark-input" placeholder="https://chatgpt.com" required autocomplete="off">
+                </div>
+                <div class="bang-field">
+                    <label for="i_bang_search_tpl">Search URL Template <span class="bang-optional">(optional)</span></label>
+                    <div class="bang-form-row">
+                        <input type="text" id="i_bang_search_tpl" class="dark-input" placeholder="https://chatgpt.com/?q={q}" autocomplete="off">
+                        <button type="submit" id="b_add_bang" class="action-btn bang-add-btn">Save</button>
+                    </div>
+                    <span class="bang-field-hint">Use <code>{q}</code> where your search query goes.</span>
+                </div>
+            </form>
+            <div id="bangs-manager-list" class="bangs-manager-list"></div>
         </div>
     </dialog>
 
