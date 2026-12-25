@@ -5,24 +5,28 @@
     align-items: center;
     gap: 8px;
     padding: 8px 16px;
-    background: rgba(var(--search-bg-r), var(--search-bg-g), var(--search-bg-b), 0.25);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background:
+        radial-gradient(circle at 18% 0%, rgba(var(--palette-accent-r), var(--palette-accent-g), var(--palette-accent-b), 0.16), transparent 65%),
+        linear-gradient(165deg, rgba(16, 20, 28, 0.5), rgba(10, 13, 19, 0.64));
+    backdrop-filter: blur(calc(var(--search-blur) + 14px)) saturate(145%);
+    -webkit-backdrop-filter: blur(calc(var(--search-blur) + 14px)) saturate(145%);
+    border: 1px solid rgba(255, 255, 255, 0.15);
     border-radius: 30px;
     color: var(--text-color);
     cursor: grab;
     user-select: none;
     -webkit-user-select: none;
-    transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease;
+    transform-origin: top left;
+    transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, border-color 0.2s ease;
     text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
     font-size: 0.9rem;
     font-weight: 500;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .nova-timer-button:active { cursor: grabbing; }
-.nova-timer-button:hover { background: rgba(var(--search-bg-r), var(--search-bg-g), var(--search-bg-b), 0.35); }
+.nova-timer-button:hover { border-color: rgba(255, 255, 255, 0.24); }
+.nova-timer-button.nova-timer-running .nova-timer-icon { color: #5eead4; }
 .nova-timer-button.nova-timer-hidden { opacity: 0; transform: scale(0.3); pointer-events: none; }
 
 .nova-timer-button-time {
@@ -44,20 +48,23 @@
     position: fixed;
     z-index: 50;
     width: 280px;
-    background: rgba(var(--search-bg-r), var(--search-bg-g), var(--search-bg-b), 0.2);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background:
+        radial-gradient(circle at 14% 0%, rgba(var(--palette-accent-r), var(--palette-accent-g), var(--palette-accent-b), 0.15), transparent 60%),
+        linear-gradient(165deg, rgba(16, 20, 28, 0.54), rgba(10, 13, 19, 0.68));
+    backdrop-filter: blur(calc(var(--search-blur) + 20px)) saturate(150%);
+    -webkit-backdrop-filter: blur(calc(var(--search-blur) + 20px)) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 24px;
     padding: 20px;
     color: var(--text-color);
+    -webkit-font-smoothing: antialiased;
     opacity: 0;
     transform: scale(0.3);
     transform-origin: top left;
     pointer-events: none;
     transition: opacity 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), 
                 transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.16);
     user-select: none;
     -webkit-user-select: none;
 }
@@ -120,13 +127,13 @@
 
 .nova-timer-progress-bg {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.08);
+    stroke: rgba(255, 255, 255, 0.18);
     stroke-width: 4;
 }
 
 .nova-timer-progress-fill {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.85);
+    stroke: #2dd4bf;
     stroke-width: 4;
     stroke-linecap: round;
     stroke-dasharray: 565.49;
@@ -135,7 +142,7 @@
 }
 
 .nova-timer-widget.nova-timer-running .nova-timer-progress-fill {
-    filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.3));
+    filter: drop-shadow(0 0 8px rgba(45, 212, 191, 0.45));
 }
 
 .nova-timer-display {
@@ -144,14 +151,126 @@
     left: 50%;
     transform: translate(-50%, -50%);
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.nova-timer-time-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.nova-timer-step-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-color);
+    font-size: 0.95rem;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.72;
+    transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    padding: 0;
+}
+
+.nova-timer-step-btn:hover {
+    opacity: 1;
+    background: rgba(45, 212, 191, 0.18);
+    border-color: rgba(45, 212, 191, 0.4);
+}
+
+.nova-timer-step-btn:active {
+    transform: scale(0.92);
+}
+
+.nova-timer-widget.nova-timer-running .nova-timer-step-btn,
+.nova-timer-widget.nova-timer-complete .nova-timer-step-btn {
+    opacity: 0;
+    pointer-events: none;
 }
 
 .nova-timer-time {
-    font-size: 2.5rem;
+    font-size: 2.35rem;
     font-weight: 300;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 2px;
+    letter-spacing: 1.5px;
+    line-height: 1;
     text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    border-radius: 8px;
+    padding: 2px 6px;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nova-timer-time:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.nova-timer-widget.nova-timer-running .nova-timer-time,
+.nova-timer-widget.nova-timer-complete .nova-timer-time {
+    cursor: default;
+}
+
+.nova-timer-widget.nova-timer-running .nova-timer-time:hover,
+.nova-timer-widget.nova-timer-complete .nova-timer-time:hover {
+    background: transparent;
+}
+
+.nova-timer-time-input {
+    width: 112px;
+    font-size: 2.35rem;
+    font-weight: 300;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 1.5px;
+    line-height: 1;
+    text-align: center;
+    color: var(--text-color);
+    background: transparent;
+    border: none;
+    border-bottom: 1.5px solid rgba(45, 212, 191, 0.7);
+    border-radius: 0;
+    padding: 2px 2px 3px;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.nova-timer-time-input::selection {
+    background: rgba(45, 212, 191, 0.35);
+    color: #ffffff;
+}
+
+.nova-timer-time-input.hidden,
+.nova-timer-time.hidden {
+    display: none;
+}
+
+.nova-timer-status {
+    font-size: 0.66rem;
+    font-weight: 500;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    opacity: 0.62;
+    white-space: nowrap;
+}
+
+.nova-timer-widget.nova-timer-running .nova-timer-status {
+    color: #5eead4;
+    opacity: 0.9;
+}
+
+.nova-timer-widget.nova-timer-complete .nova-timer-status {
+    color: var(--accent-green);
+    opacity: 1;
 }
 
 .nova-timer-controls {
@@ -188,12 +307,25 @@
 }
 
 .nova-timer-start-btn {
-    background: rgba(74, 222, 128, 0.15);
-    border-color: rgba(74, 222, 128, 0.25);
+    background: rgba(20, 184, 166, 0.18);
+    border-color: rgba(45, 212, 191, 0.35);
+    color: #99f6e4;
 }
 
 .nova-timer-start-btn:hover {
-    background: rgba(74, 222, 128, 0.25);
+    background: rgba(20, 184, 166, 0.3);
+    color: #ffffff;
+}
+
+.nova-timer-widget.nova-timer-running .nova-timer-start-btn {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(251, 191, 36, 0.32);
+    color: #fde68a;
+}
+
+.nova-timer-widget.nova-timer-running .nova-timer-start-btn:hover {
+    background: rgba(245, 158, 11, 0.26);
+    color: #ffffff;
 }
 
 .nova-timer-reset-btn.nova-timer-stop-active {

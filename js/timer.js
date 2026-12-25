@@ -27,6 +27,7 @@
     let elements = {};
     let dragData = null;
     let hasMoved = false;
+    let widgetDragged = false;
     let isInitialized = false;
     let timerSettingsBound = false;
     let originalTitle = "New Tab";
@@ -103,7 +104,13 @@
                     <circle class="nova-timer-progress-fill" cx="100" cy="100" r="90"/>
                 </svg>
                 <div class="nova-timer-display">
-                    <span class="nova-timer-time">10:00</span>
+                    <div class="nova-timer-time-row">
+                        <button type="button" class="nova-timer-step-btn" data-step="-60" title="Subtract 1 minute" aria-label="Subtract 1 minute">−</button>
+                        <span class="nova-timer-time" title="Click to type time (mm:ss or min), or scroll">10:00</span>
+                        <input type="text" class="nova-timer-time-input hidden" maxlength="7" aria-label="Custom timer duration" autocomplete="off">
+                        <button type="button" class="nova-timer-step-btn" data-step="60" title="Add 1 minute" aria-label="Add 1 minute">+</button>
+                    </div>
+                    <span class="nova-timer-status">READY</span>
                 </div>
             </div>
             <div class="nova-timer-controls">
@@ -130,11 +137,14 @@
         elements.widget = widget;
         elements.buttonTime = button.querySelector('.nova-timer-button-time');
         elements.widgetTime = widget.querySelector('.nova-timer-time');
+        elements.widgetTimeInput = widget.querySelector('.nova-timer-time-input');
+        elements.widgetStatus = widget.querySelector('.nova-timer-status');
         elements.progressFill = widget.querySelector('.nova-timer-progress-fill');
         elements.startBtn = widget.querySelector('.nova-timer-start-btn');
         elements.resetBtn = widget.querySelector('.nova-timer-reset-btn');
         elements.collapseBtn = widget.querySelector('.nova-timer-collapse-btn');
         elements.presets = widget.querySelectorAll('.nova-timer-preset');
+        elements.stepBtns = widget.querySelectorAll('.nova-timer-step-btn');
         elements.header = widget.querySelector('.nova-timer-widget-header');
 
         button.addEventListener('mousedown', handleDragStart('button'));
@@ -173,6 +183,74 @@
                 setDuration(minutes * 60);
             });
         });
+
+        const adjustTimeBySeconds = (delta) => {
+            if (state.isRunning || state.isAlarmPlaying) return;
+            const base = state.remaining > 0 ? state.remaining : state.duration;
+            const next = Math.max(10, Math.min(180 * 60, base + delta));
+            state.duration = next;
+            state.remaining = next;
+            updateDisplay();
+            saveState();
+        };
+
+        elements.stepBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                adjustTimeBySeconds(parseInt(btn.dataset.step, 10) || 0);
+            });
+        });
+
+        if (elements.widgetTime) {
+            elements.widgetTime.addEventListener('wheel', (e) => {
+                if (state.isRunning || state.isAlarmPlaying) return;
+                e.preventDefault();
+                const step = e.shiftKey ? 10 : 60;
+                adjustTimeBySeconds(e.deltaY < 0 ? step : -step);
+            }, { passive: false });
+        }
+
+        if (elements.widgetTime && elements.widgetTimeInput) {
+            const closeTimeEditor = (commit) => {
+                if (elements.widgetTimeInput.classList.contains('hidden')) return;
+                const raw = elements.widgetTimeInput.value.trim();
+                elements.widgetTimeInput.classList.add('hidden');
+                elements.widgetTime.classList.remove('hidden');
+                if (commit && raw) {
+                    const sec = parseCustomTimeInput(raw);
+                    if (sec !== null) {
+                        state.duration = sec;
+                        state.remaining = sec;
+                        updateDisplay();
+                        saveState();
+                    }
+                }
+            };
+
+            elements.widgetTime.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (state.isRunning || state.isAlarmPlaying) return;
+                elements.widgetTimeInput.value = formatTime(state.remaining);
+                elements.widgetTime.classList.add('hidden');
+                elements.widgetTimeInput.classList.remove('hidden');
+                elements.widgetTimeInput.focus();
+                elements.widgetTimeInput.select();
+            });
+
+            elements.widgetTimeInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeTimeEditor(true);
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeTimeEditor(false);
+                }
+            });
+
+            elements.widgetTimeInput.addEventListener('blur', () => closeTimeEditor(true));
+        }
     }
 
     function removeElements() {
@@ -202,8 +280,8 @@
                 startY: e.clientY,
                 elemX: rect.left,
                 elemY: rect.top,
-                width: rect.width,
-                height: rect.height,
+                width: el.offsetWidth || rect.width,
+                height: el.offsetHeight || rect.height,
             };
             e.preventDefault();
         };
@@ -226,6 +304,7 @@
                 elements.button.style.top = newY + 'px';
             }
         } else {
+            if (hasMoved) widgetDragged = true;
             state.widgetPos = { x: newX, y: newY };
             if (elements.widget) {
                 elements.widget.style.left = newX + 'px';
@@ -247,16 +326,18 @@
 
     window.addEventListener('resize', () => {
         if (elements.button) {
-            const rect = elements.button.getBoundingClientRect();
-            state.buttonPos.x = Math.max(10, Math.min(state.buttonPos.x, window.innerWidth - rect.width - 10));
-            state.buttonPos.y = Math.max(10, Math.min(state.buttonPos.y, window.innerHeight - rect.height - 10));
+            const w = elements.button.offsetWidth || 60;
+            const h = elements.button.offsetHeight || 36;
+            state.buttonPos.x = Math.max(10, Math.min(state.buttonPos.x, window.innerWidth - w - 10));
+            state.buttonPos.y = Math.max(10, Math.min(state.buttonPos.y, window.innerHeight - h - 10));
             elements.button.style.left = state.buttonPos.x + 'px';
             elements.button.style.top = state.buttonPos.y + 'px';
         }
         if (elements.widget) {
-            const rect = elements.widget.getBoundingClientRect();
-            state.widgetPos.x = Math.max(10, Math.min(state.widgetPos.x, window.innerWidth - rect.width - 10));
-            state.widgetPos.y = Math.max(10, Math.min(state.widgetPos.y, window.innerHeight - rect.height - 10));
+            const w = elements.widget.offsetWidth || 280;
+            const h = elements.widget.offsetHeight || 400;
+            state.widgetPos.x = Math.max(10, Math.min(state.widgetPos.x, window.innerWidth - w - 10));
+            state.widgetPos.y = Math.max(10, Math.min(state.widgetPos.y, window.innerHeight - h - 10));
             elements.widget.style.left = state.widgetPos.x + 'px';
             elements.widget.style.top = state.widgetPos.y + 'px';
         }
@@ -265,15 +346,15 @@
     function expand() {
         if (!elements.button || !elements.widget) return;
         state.isExpanded = true;
+        widgetDragged = false;
 
-        const btnRect = elements.button.getBoundingClientRect();
-        const widgetWidth = 280;
-        const widgetHeight = 420;
-        let x = btnRect.left;
-        let y = btnRect.top;
+        const widgetWidth = elements.widget.offsetWidth || 280;
+        const widgetHeight = elements.widget.offsetHeight || 400;
+        let x = state.buttonPos.x;
+        let y = state.buttonPos.y;
 
-        if (x + widgetWidth > window.innerWidth) x = window.innerWidth - widgetWidth - 15;
-        if (y + widgetHeight > window.innerHeight) y = window.innerHeight - widgetHeight - 15;
+        if (x + widgetWidth > window.innerWidth - 10) x = window.innerWidth - widgetWidth - 10;
+        if (y + widgetHeight > window.innerHeight - 10) y = window.innerHeight - widgetHeight - 10;
         if (x < 10) x = 10;
         if (y < 10) y = 10;
 
@@ -292,8 +373,15 @@
         if (!elements.button || !elements.widget) return;
         state.isExpanded = false;
 
-        const widgetRect = elements.widget.getBoundingClientRect();
-        state.buttonPos = { x: widgetRect.left, y: widgetRect.top };
+        if (widgetDragged) {
+            const btnW = elements.button.offsetWidth || 60;
+            const btnH = elements.button.offsetHeight || 36;
+            state.buttonPos = {
+                x: Math.max(10, Math.min(state.widgetPos.x, window.innerWidth - btnW - 10)),
+                y: Math.max(10, Math.min(state.widgetPos.y, window.innerHeight - btnH - 10))
+            };
+            widgetDragged = false;
+        }
         elements.button.style.left = state.buttonPos.x + 'px';
         elements.button.style.top = state.buttonPos.y + 'px';
 
@@ -372,6 +460,23 @@
         }
     }
 
+    function parseCustomTimeInput(raw) {
+        const str = String(raw || '').trim();
+        if (!str) return null;
+        if (str.includes(':')) {
+            const parts = str.split(':');
+            if (parts.length !== 2) return null;
+            const mins = parseInt(parts[0], 10);
+            const secs = parseInt(parts[1], 10);
+            if (!Number.isFinite(mins) || !Number.isFinite(secs) || mins < 0 || secs < 0 || secs >= 60) return null;
+            const total = mins * 60 + secs;
+            return total > 0 ? Math.min(180 * 60, total) : null;
+        }
+        const minsFloat = parseFloat(str.replace(',', '.'));
+        if (!Number.isFinite(minsFloat) || minsFloat <= 0) return null;
+        return Math.max(1, Math.min(180 * 60, Math.round(minsFloat * 60)));
+    }
+
     function formatTime(seconds) {
         seconds = Math.max(0, seconds);
         const m = Math.floor(seconds / 60);
@@ -401,6 +506,19 @@
         }
 
         if (elements.widgetTime) elements.widgetTime.textContent = timeStr;
+
+        if (elements.widgetStatus) {
+            if (state.isAlarmPlaying) {
+                elements.widgetStatus.textContent = "TIME'S UP";
+            } else if (state.isRunning && state.endTime) {
+                const endsAt = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' }).format(new Date(state.endTime));
+                elements.widgetStatus.textContent = `ENDS ${endsAt}`;
+            } else if (state.remaining > 0 && state.remaining < state.duration) {
+                elements.widgetStatus.textContent = 'PAUSED';
+            } else {
+                elements.widgetStatus.textContent = 'READY';
+            }
+        }
 
         if (elements.progressFill) {
             const radius = 90;
@@ -593,15 +711,8 @@
             if (settings.timerEnabled) {
                 createElements();
                 applyPositions();
+                restoreRunningOrAlarmState();
                 updateDisplay();
-                if (state.isRunning && state.endTime) {
-                    const now = Date.now();
-                    if (state.endTime > now) {
-                        state.remaining = Math.ceil((state.endTime - now) / 1000);
-                        startInterval();
-                    }
-                }
-                if (state.isAlarmPlaying) startAlarm();
             } else {
                 removeElements();
             }
@@ -613,10 +724,11 @@
             if (minutes < 1) minutes = 1;
             if (minutes > 180) minutes = 180;
             
+            const wasIdleAtDefault = !state.isRunning && !state.isAlarmPlaying && state.remaining === state.duration;
             settings.timerDuration = minutes * 60;
             if (!state.isRunning) {
                 state.duration = minutes * 60;
-                if (!state.isAlarmPlaying) state.remaining = minutes * 60;
+                if (wasIdleAtDefault) state.remaining = minutes * 60;
                 saveState();
             }
             updateDisplay();
@@ -718,33 +830,13 @@
             else if (settings.timerEnabled && !wasEnabled) {
                 createElements();
                 applyPositions();
+                restoreRunningOrAlarmState();
                 updateDisplay();
-                if (state.isRunning && state.endTime) {
-                    const now = Date.now();
-                    if (state.endTime > now) {
-                        state.remaining = Math.ceil((state.endTime - now) / 1000);
-                        startInterval();
-                    }
-                }
-                if (state.isAlarmPlaying && settings.timerSoundEnabled) startAlarm();
             }
         }
     });
 
-    async function init() {
-        if (isInitialized) return;
-        isInitialized = true;
-
-        originalTitle = document.title || "New Tab";
-        await loadData();
-        injectSettings();
-
-        if (!settings.timerEnabled) return;
-
-        createElements();
-        applyPositions();
-        updateDisplay();
-
+    function restoreRunningOrAlarmState() {
         if (state.isRunning && state.endTime) {
             const now = Date.now();
             if (state.endTime > now) {
@@ -758,7 +850,6 @@
                 state.isAlarmPlaying = true;
                 saveState();
             }
-            updateDisplay();
         }
 
         if (state.isAlarmPlaying) {
@@ -774,6 +865,28 @@
                 saveState();
             }
         }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && settings.timerEnabled && state.isRunning) {
+            tick();
+        }
+    });
+
+    async function init() {
+        if (isInitialized) return;
+        isInitialized = true;
+
+        originalTitle = document.title || "New Tab";
+        await loadData();
+        injectSettings();
+
+        if (!settings.timerEnabled) return;
+
+        createElements();
+        applyPositions();
+        restoreRunningOrAlarmState();
+        updateDisplay();
     }
 
     if (document.readyState === 'loading') {
