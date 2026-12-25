@@ -17,7 +17,7 @@
   <br>
   <div align="center">
     <a href="assets/screenshots/nova-perdanga-search.png?v=1.5">
-      <img src="assets/screenshots/nova-perdanga-search.png?raw=true&v=1.5" alt="Smart Search & Real-Time Suggestions" width="75%">
+      <img src="assets/screenshots/nova-perdanga-search.png?raw=true&v=1.5" alt="Smart Search & Real-Time Suggestions" width="100%">
     </a>
   </div>
 </details>
@@ -26,20 +26,13 @@
   <summary><b>Search Bangs & Custom Commands</b></summary>
   <br>
   <div align="center">
-    <table>
-      <tr>
-        <td align="center" valign="middle" width="58%">
-          <a href="assets/screenshots/nova-perdanga-bangs.png?v=1.5">
-            <img src="assets/screenshots/nova-perdanga-bangs.png?raw=true&v=1.5" alt="Search Bangs Menu" width="100%">
-          </a>
-        </td>
-        <td align="center" valign="middle" width="42%">
-          <a href="assets/screenshots/nova-perdanga-bangs-settings.png?v=1.5">
-            <img src="assets/screenshots/nova-perdanga-bangs-settings.png?raw=true&v=1.5" alt="Manage Search Bangs" width="100%">
-          </a>
-        </td>
-      </tr>
-    </table>
+    <a href="assets/screenshots/nova-perdanga-bangs.png?v=1.5">
+      <img src="assets/screenshots/nova-perdanga-bangs.png?raw=true&v=1.5" alt="Search Bangs Menu" width="100%">
+    </a>
+    <br><br>
+    <a href="assets/screenshots/nova-perdanga-bangs-settings.png?v=1.5">
+      <img src="assets/screenshots/nova-perdanga-bangs-settings.png?raw=true&v=1.5" alt="Manage Search Bangs" width="420">
+    </a>
   </div>
 </details>
 
@@ -58,7 +51,7 @@
   <br>
   <div align="center">
     <a href="assets/screenshots/nova-perdanga-dual.png">
-      <img src="assets/screenshots/nova-perdanga-dual.png?raw=true" alt="Offline Local Library" width="85%">
+      <img src="assets/screenshots/nova-perdanga-dual.png?raw=true" alt="Offline Local Library" width="90%">
     </a>
   </div>
 </details>
@@ -67,20 +60,9 @@
   <summary><b>Weather & Greetings</b></summary>
   <br>
   <div align="center">
-    <table>
-      <tr>
-        <td align="center" valign="middle" width="58%">
-          <a href="assets/screenshots/nova-perdanga-weather.png?v=1.5">
-            <img src="assets/screenshots/nova-perdanga-weather.png?raw=true&v=1.5" alt="Live Weather & Forecast Card" width="100%">
-          </a>
-        </td>
-        <td align="center" valign="middle" width="42%">
-          <a href="assets/screenshots/nova-perdanga-weather-settings.png">
-            <img src="assets/screenshots/nova-perdanga-weather-settings.png?raw=true" alt="Weather & Greetings Settings" width="100%">
-          </a>
-        </td>
-      </tr>
-    </table>
+    <a href="assets/screenshots/nova-perdanga-weather.png?v=1.5">
+      <img src="assets/screenshots/nova-perdanga-weather.png?raw=true&v=1.5" alt="Live Weather & Forecast Card" width="100%">
+    </a>
   </div>
 </details>
 
@@ -89,7 +71,7 @@
   <br>
   <div align="center">
     <a href="assets/screenshots/nova-perdanga-timer.png?v=1.5">
-      <img src="assets/screenshots/nova-perdanga-timer.png?raw=true&v=1.5" alt="Draggable Floating Timer" width="55%">
+      <img src="assets/screenshots/nova-perdanga-timer.png?raw=true&v=1.5" alt="Draggable Floating Timer" width="100%">
     </a>
   </div>
 </details>
