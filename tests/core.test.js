@@ -373,7 +373,7 @@ test('sanitizeGalleryItem and sanitizeImportedSettings strip unsafe fields and u
     });
     assert.equal(Object.prototype.hasOwnProperty.call(sanitized, 'unknownEvilKey'), false);
     assert.equal(sanitized.font, "'Onest', sans-serif");
-    assert.equal(sanitized.wallhavenMode, 'search');
+    assert.equal(sanitized.wallhavenMode, 'top');
     assert.equal(sanitized.wallhavenTopRange, '1M');
     assert.equal(sanitized.wallhavenResolution, '');
     assert.deepEqual(sanitized.wallhavenQueue, ['https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.jpg']);

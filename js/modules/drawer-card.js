@@ -305,7 +305,7 @@ export function hydrateDrawerHeader() {
     }
 
     if (drawerMode) {
-        const mode = settings.wallhavenMode || 'search';
+        const mode = settings.wallhavenMode || 'top';
         if (mode === 'top') {
             drawerMode.textContent = `Toplist (${settings.wallhavenTopRange || '1M'})`;
         } else if (mode === 'search') {

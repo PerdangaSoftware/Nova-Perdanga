@@ -106,7 +106,7 @@ export function renderWallhavenPreviews(explicitOffset = null) {
     updateWallhavenCategoryChips();
 
     if (drawerMode) {
-        const mode = state.settings.wallhavenMode || 'search';
+        const mode = state.settings.wallhavenMode || 'top';
         if (mode === 'top') {
             drawerMode.textContent = `Toplist (${state.settings.wallhavenTopRange || '1M'})`;
         } else if (mode === 'search') {
@@ -294,7 +294,7 @@ export async function selectWallhavenPreviewImage(img) {
 export function updateWallhavenCategoryChips() {
     const chips = document.querySelectorAll('#drawer-category-chips .filter-chip');
     chips.forEach(c => {
-        c.classList.toggle('active', c.dataset.mode === (state.settings.wallhavenMode || 'search'));
+        c.classList.toggle('active', c.dataset.mode === (state.settings.wallhavenMode || 'top'));
     });
     const rangeRow = document.getElementById('drawer-top-range-row');
     if (rangeRow) {

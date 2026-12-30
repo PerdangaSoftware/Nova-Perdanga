@@ -70,7 +70,7 @@ export function buildWallhavenUrl(page = 1) {
         safeSetItem('nova_wh_seed', seed);
     }
 
-    const mode = settings.wallhavenMode || 'search';
+    const mode = settings.wallhavenMode || 'top';
     if (mode === 'latest') {
         params.set('sorting', 'date_added');
         params.set('order', 'desc');

@@ -273,7 +273,7 @@
         }
 
         if (drawerMode) {
-            const mode = s.wallhavenMode || 'search';
+            const mode = s.wallhavenMode || 'top';
             if (mode === 'top') {
                 drawerMode.textContent = `Toplist (${s.wallhavenTopRange || '1M'})`;
             } else if (mode === 'search') {
