@@ -7,9 +7,20 @@ let idbPromise = null;
 function getDb() {
     if (!idbPromise) {
         idbPromise = new Promise((resolve, reject) => {
-            const req = indexedDB.open('NovaPerdangaDB', 1);
-            req.onupgradeneeded = e => e.target.result.createObjectStore('images');
-            req.onsuccess = e => resolve(e.target.result);
+            const req = indexedDB.open('NovaPerdangaDB', 2);
+            req.onupgradeneeded = e => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains('images')) db.createObjectStore('images');
+                if (!db.objectStoreNames.contains('thumbs')) db.createObjectStore('thumbs');
+            };
+            req.onsuccess = e => {
+                const db = e.target.result;
+                db.onversionchange = () => {
+                    db.close();
+                    idbPromise = null;
+                };
+                resolve(db);
+            };
             req.onerror = () => {
                 idbPromise = null;
                 reject(new Error('IndexedDB failed'));
@@ -19,51 +30,69 @@ function getDb() {
     return idbPromise;
 }
 
+export function resetDbConnection() {
+    idbPromise = null;
+}
+
+async function idbGet(storeName, key) {
+    const db = await getDb();
+    return new Promise(res => {
+        if (!db.objectStoreNames.contains(storeName)) return res(null);
+        const req = db.transaction(storeName, 'readonly').objectStore(storeName).get(key);
+        req.onsuccess = () => res(req.result ?? null);
+        req.onerror = () => res(null);
+    });
+}
+
+async function idbPut(storeName, key, val) {
+    const db = await getDb();
+    return new Promise((res, rej) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(val, key);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error || new Error('IndexedDB write failed'));
+        tx.onabort = () => rej(tx.error || new Error('IndexedDB write aborted'));
+    });
+}
+
+async function idbDelete(storeName, key) {
+    const db = await getDb();
+    return new Promise((res, rej) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(key);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error || new Error('IndexedDB delete failed'));
+        tx.onabort = () => rej(tx.error || new Error('IndexedDB delete aborted'));
+    });
+}
+
+async function idbClearStore(storeName) {
+    const db = await getDb();
+    return new Promise((res, rej) => {
+        if (!db.objectStoreNames.contains(storeName)) return res();
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).clear();
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error || new Error('IndexedDB clear failed'));
+        tx.onabort = () => rej(tx.error || new Error('IndexedDB clear aborted'));
+    });
+}
+
 export const idb = {
-    get: async (key) => {
-        const db = await getDb();
-        return new Promise(res => {
-            const req = db.transaction('images', 'readonly').objectStore('images').get(key);
-            req.onsuccess = () => res(req.result);
-            req.onerror = () => res(null);
-        });
-    },
-    set: async (key, blob) => {
-        const db = await getDb();
-        return new Promise((res, rej) => {
-            const tx = db.transaction('images', 'readwrite');
-            tx.objectStore('images').put(blob, key);
-            tx.oncomplete = () => res();
-            tx.onerror = () => rej(tx.error || new Error('IndexedDB write failed'));
-            tx.onabort = () => rej(tx.error || new Error('IndexedDB write aborted'));
-        });
-    },
-    remove: async (key) => {
-        const db = await getDb();
-        return new Promise((res, rej) => {
-            const tx = db.transaction('images', 'readwrite');
-            tx.objectStore('images').delete(key);
-            tx.oncomplete = () => res();
-            tx.onerror = () => rej(tx.error || new Error('IndexedDB delete failed'));
-            tx.onabort = () => rej(tx.error || new Error('IndexedDB delete aborted'));
-        });
-    },
-    clear: async () => {
-        const db = await getDb();
-        return new Promise((res, rej) => {
-            const tx = db.transaction('images', 'readwrite');
-            tx.objectStore('images').clear();
-            tx.oncomplete = () => res();
-            tx.onerror = () => rej(tx.error || new Error('IndexedDB clear failed'));
-            tx.onabort = () => rej(tx.error || new Error('IndexedDB clear aborted'));
-        });
-    }
+    get: (key) => idbGet('images', key),
+    set: (key, blob) => idbPut('images', key, blob),
+    remove: (key) => idbDelete('images', key),
+    clear: () => idbClearStore('images'),
+    getThumb: (key) => idbGet('thumbs', key),
+    setThumb: (key, data) => idbPut('thumbs', key, data),
+    removeThumb: (key) => idbDelete('thumbs', key),
+    clearThumbs: () => idbClearStore('thumbs')
 };
 
-export function saveSnapshot() {
+export function saveSnapshot(settingsData = state.settings) {
     try {
         const snapshot = {
-            settings: state.settings,
+            settings: settingsData,
             ui: {
                 settingsOpen: localStorage.getItem('nova_settings_open') === '1',
                 drawerOpen: localStorage.getItem('nova_drawer_open') === '1',
@@ -73,10 +102,27 @@ export function saveSnapshot() {
                 offset: parseInt(localStorage.getItem('nova_wh_preview_offset') || '0'),
                 total: parseInt(localStorage.getItem('nova_wh_total') || '0'),
                 activeWhUrl: localStorage.getItem('nova_active_wh_url') || '',
-                activeTab: state.activeDrawerTab || (state.settings.bgType === 'local' ? 'local' : 'wallhaven')
+                activeTab: state.activeDrawerTab || (settingsData.bgType === 'local' ? 'local' : 'wallhaven')
             }
         };
         localStorage.setItem('nova_snapshot', JSON.stringify(snapshot));
+    } catch {}
+}
+
+export function clearDerivedCaches() {
+    try {
+        for (const key of [
+            'nova_startup_bg', 'nova_startup_bg_id', 'nova_startup_bg_type',
+            'nova_startup_bg_pos', 'nova_startup_bg_color', 'nova_startup_bg_wh_url',
+            'nova_active_palette', 'nova_active_wh_url', 'nova_active_wh_meta',
+            'nova_wh_pool', 'nova_wh_preview_offset', 'nova_wh_api_page',
+            'nova_wh_total', 'nova_wh_seed', 'nova_wh_tags_cache',
+            'nova_local_slice_cache', 'nova_local_preview_offset', 'nova_gallery_count',
+            'nova_palette_cache', 'nova_weather_cache', 'nova_detailed_weather_cache_v6',
+            'nova_timer_settings_cache', 'nova_last_change'
+        ]) {
+            localStorage.removeItem(key);
+        }
     } catch {}
 }
 
@@ -111,7 +157,8 @@ export const storage = {
         return data.nova_settings ? structuredClone(data.nova_settings) : structuredClone(defaultSettings);
     },
     setSettings: async (newData) => {
-        saveSnapshot();
+        state.settings = newData;
+        saveSnapshot(newData);
         trackLocalSettingsWrite(newData);
         await chrome.storage.local.set({ nova_settings: newData });
     },
@@ -123,6 +170,35 @@ export const storage = {
         await chrome.storage.local.set({ nova_gallery: gallery });
     }
 };
+
+export async function resolveGalleryThumb(item) {
+    if (!item) return '';
+    if (item.thumb) return item.thumb;
+    const stored = await idb.getThumb(item.id);
+    return stored || item.url || '';
+}
+
+export async function migrateGalleryThumbs() {
+    const gallery = await storage.getGallery();
+    if (!Array.isArray(gallery) || gallery.length === 0) return false;
+    let migrated = false;
+    const cleaned = [];
+    for (const item of gallery) {
+        if (item && typeof item.thumb === 'string' && item.thumb.startsWith('data:')) {
+            await idb.setThumb(item.id, item.thumb);
+            const copy = { ...item };
+            delete copy.thumb;
+            cleaned.push(copy);
+            migrated = true;
+        } else {
+            cleaned.push(item);
+        }
+    }
+    if (migrated) {
+        await storage.setGallery(cleaned);
+    }
+    return migrated;
+}
 
 let storageSyncBound = false;
 
@@ -211,6 +287,8 @@ export async function initSettings() {
         }
         saveSnapshot();
     } catch {}
+
+    migrateGalleryThumbs().catch(() => {});
 
     return state.settings;
 }

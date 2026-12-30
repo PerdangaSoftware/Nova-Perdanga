@@ -1,6 +1,6 @@
 import state, { emit } from './state.js';
-import { storage, idb } from './storage.js';
-import { extractPalette, applyPalette } from './utils.js';
+import { storage, resolveGalleryThumb } from './storage.js';
+import { extractPalette, applyPalette, showToast } from './utils.js';
 import BackgroundPreloader from './preloader.js';
 import { fetchWallhavenBatch, getWallhavenPool, doFetchWallhaven, resolveShiftedNextIndex } from './wallhaven.js';
 
@@ -69,7 +69,10 @@ export function preloadAdjacentWallhavenWallpapers(pool, currentIdx, currentUrl)
     });
 }
 
+let preCalcSeq = 0;
+
 export async function preCalculateNextBackground() {
+    const mySeq = ++preCalcSeq;
     try {
         const settings = state.settings;
         let nextThumbUrl = "";
@@ -77,6 +80,7 @@ export async function preCalculateNextBackground() {
 
         if (settings.bgType === 'local') {
             const gallery = await storage.getGallery();
+            if (mySeq !== preCalcSeq) return;
             if (gallery.length === 0) {
                 localStorage.removeItem('nova_startup_bg');
                 localStorage.removeItem('nova_startup_bg_id');
@@ -97,7 +101,8 @@ export async function preCalculateNextBackground() {
                     targetIndex = (currentIndex + 1) % gallery.length;
                 }
             }
-            nextThumbUrl = gallery[targetIndex].thumb || gallery[targetIndex].url;
+            nextThumbUrl = await resolveGalleryThumb(gallery[targetIndex]);
+            if (mySeq !== preCalcSeq) return;
             nextPaletteSource = nextThumbUrl;
             
             localStorage.setItem('nova_startup_bg_id', gallery[targetIndex].id);
@@ -108,14 +113,16 @@ export async function preCalculateNextBackground() {
 
             const targetOffset = Math.floor(targetIndex / 10) * 10;
             const sliceItems = gallery.slice(targetOffset, targetOffset + 10);
+            const sliceThumbs = await Promise.all(sliceItems.map(img => resolveGalleryThumb(img)));
+            if (mySeq !== preCalcSeq) return;
             try {
                 localStorage.setItem('nova_local_slice_cache', JSON.stringify({
                     offset: targetOffset,
                     total: gallery.length,
                     activeId: gallery[targetIndex].id,
-                    items: sliceItems.map(img => ({
+                    items: sliceItems.map((img, i) => ({
                         id: img.id,
-                        thumb: img.thumb || img.url,
+                        thumb: sliceThumbs[i],
                         width: img.width || null,
                         height: img.height || null
                     }))
@@ -148,6 +155,7 @@ export async function preCalculateNextBackground() {
 
             if (settings.searchAutoColor) {
                 const color = await extractPalette(nextThumbUrl, nextPaletteSource || nextThumbUrl, false);
+                if (mySeq !== preCalcSeq) return;
                 if (color) localStorage.setItem('nova_startup_bg_color', JSON.stringify(color));
             }
         }
@@ -207,7 +215,9 @@ export async function applyBackground(originalUrl, objectUrl = null, posY = 50, 
         executeSwap();
     };
     img.onerror = () => {
-        executeSwap();
+        if (currentSeq === state.bgSwitchSeq) {
+            showToast('Failed to load wallpaper');
+        }
     };
 
     if (settings.searchAutoColor) {
@@ -462,7 +472,7 @@ export async function loadBackground(forceNext = false, isStartup = false) {
             const gallery = await storage.getGallery();
             if (gallery.length > 0) {
                 const img = gallery.find(i => i.id === settings.selectedLocalBg) || gallery[0];
-                let originalUrl = img.url || img.thumb;
+                let originalUrl = img.url || await resolveGalleryThumb(img);
                 let newObjectUrl = null;
                 const posY = img.positionY !== undefined ? img.positionY : 50;
 
@@ -500,6 +510,9 @@ export async function loadBackground(forceNext = false, isStartup = false) {
                         return; 
                     }
                     if (startupRes.url) {
+                        if (startupRes.url.startsWith('blob:')) {
+                            state.activeObjectUrl = startupRes.url;
+                        }
                         const bg1 = document.getElementById('bg-1');
                         if (bg1 && !bg1.style.backgroundImage) {
                             bg1.style.backgroundImage = `url(${startupRes.url})`;

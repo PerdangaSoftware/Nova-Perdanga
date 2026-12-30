@@ -7,7 +7,8 @@ import { formatUrl } from '../js/modules/shortcuts.js';
 import {
     sanitizeImportedSettings,
     sanitizeImportedTimerSettings,
-    sanitizeImportedTimerState
+    sanitizeImportedTimerState,
+    sanitizeGalleryItem
 } from '../js/modules/gallery.js';
 import { trackLocalSettingsWrite, consumeLocalSettingsEcho, classifySettingsDiff } from '../js/modules/storage.js';
 import { isSameWallpaper } from '../js/modules/background.js';
@@ -101,7 +102,7 @@ test('parseZip decompresses DEFLATE entries', async () => {
 
 test('parseZip handles non-ZIP and rejects corrupted bounds', async () => {
     const empty = await parseZip(new Blob(['not a zip archive']));
-    assert.deepEqual(empty, {});
+    assert.deepEqual(empty, Object.create(null));
 
     const bad = new Uint8Array(34);
     const view = new DataView(bad.buffer);
@@ -309,4 +310,71 @@ test('sanitizeImportedSettings validates greetingName, customBangs, and hiddenBa
     assert.equal(out.customBangs.length, 1);
     assert.equal(out.customBangs[0].key, '!oz');
     assert.deepEqual(out.hiddenBangs, ['!pss', '!nova']);
+});
+
+test('parseZip enforces size/entry limits, verifies CRC32, and avoids prototype pollution', async () => {
+    const bigZip = buildDeflateZipBlob('bomb.txt', 'A'.repeat(2048));
+    await assert.rejects(
+        () => parseZip(bigZip, { maxEntryBytes: 512 }),
+        /exceeds maximum allowed size/
+    );
+
+    const multiZip = createZip([
+        { name: 'a.txt', data: new TextEncoder().encode('1') },
+        { name: 'b.txt', data: new TextEncoder().encode('2') }
+    ]);
+    await assert.rejects(
+        () => parseZip(multiZip, { maxEntries: 1 }),
+        /exceeds maximum entry count/
+    );
+
+    const protoZip = createZip([
+        { name: '__proto__', data: new TextEncoder().encode('bad') },
+        { name: 'ok.txt', data: new TextEncoder().encode('good') }
+    ]);
+    const parsedProto = await parseZip(protoZip);
+    assert.equal(Object.getPrototypeOf(parsedProto), null);
+    assert.equal(parsedProto['__proto__'], undefined);
+    assert.equal(new TextDecoder().decode(parsedProto['ok.txt']), 'good');
+
+    const validZip = createZip([{ name: 'check.txt', data: new TextEncoder().encode('hello') }]);
+    const corruptedBytes = new Uint8Array(await validZip.arrayBuffer());
+    const dataOffset = 30 + 'check.txt'.length;
+    corruptedBytes[dataOffset] ^= 0xFF;
+    await assert.rejects(
+        () => parseZip(new Blob([corruptedBytes])),
+        /Corrupted ZIP entry CRC32/
+    );
+});
+
+test('sanitizeGalleryItem and sanitizeImportedSettings strip unsafe fields and unknown keys', () => {
+    assert.equal(sanitizeGalleryItem({ id: '../evil', type: 'local' }), null);
+    const cleanedItem = sanitizeGalleryItem({
+        id: 'img_1',
+        type: 'wallhaven',
+        positionY: 250,
+        url: 'javascript:alert(1)',
+        sourceUrl: 'https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.jpg',
+        thumb: 'data:image/svg+xml;base64,PHN2Zz4='
+    });
+    assert.equal(cleanedItem.id, 'img_1');
+    assert.equal(cleanedItem.positionY, 100);
+    assert.equal(cleanedItem.url, undefined);
+    assert.equal(cleanedItem.thumb, undefined);
+    assert.equal(cleanedItem.sourceUrl, 'https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.jpg');
+
+    const sanitized = sanitizeImportedSettings({
+        unknownEvilKey: 'injected',
+        font: "'Comic Sans MS', cursive",
+        wallhavenMode: 'hacked',
+        wallhavenTopRange: '99y',
+        wallhavenResolution: '100x;drop',
+        wallhavenQueue: ['javascript:alert(1)', 'https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.jpg']
+    });
+    assert.equal(Object.prototype.hasOwnProperty.call(sanitized, 'unknownEvilKey'), false);
+    assert.equal(sanitized.font, "'Onest', sans-serif");
+    assert.equal(sanitized.wallhavenMode, 'search');
+    assert.equal(sanitized.wallhavenTopRange, '1M');
+    assert.equal(sanitized.wallhavenResolution, '');
+    assert.deepEqual(sanitized.wallhavenQueue, ['https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.jpg']);
 });

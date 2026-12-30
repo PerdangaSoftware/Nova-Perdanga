@@ -7,6 +7,7 @@ let titleWasManual = false;
 let draggedIndex = null;
 let isDragging = false;
 let dragEndTimeout = null;
+let shortcutsInitialized = false;
 
 const PRESET_SVGS = {
     web: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" class="shortcut-fallback-icon"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.6" opacity="0.9"></circle><ellipse cx="12" cy="12" rx="4.5" ry="9.5" stroke="currentColor" stroke-width="1.4" opacity="0.75"></ellipse><path d="M2.5 12h19" stroke="currentColor" stroke-width="1.6" opacity="0.9"></path><path d="M4.5 7h15" stroke="currentColor" stroke-width="1.2" opacity="0.6"></path><path d="M4.5 17h15" stroke="currentColor" stroke-width="1.2" opacity="0.6"></path></svg>',
@@ -465,6 +466,11 @@ export function renderShortcuts() {
 }
 
 export function initShortcuts() {
+    if (shortcutsInitialized) {
+        renderShortcuts();
+        return;
+    }
+    shortcutsInitialized = true;
     on('shortcuts:sync', () => renderShortcuts());
     applyShortcutsLayout();
 
@@ -550,10 +556,12 @@ export function initShortcuts() {
     }
 
     if (inputUrl) {
-        inputTitle.addEventListener('input', () => {
-            titleWasManual = inputTitle.value.trim().length > 0;
-            updateDialogPreview(inputUrl.value.trim());
-        });
+        if (inputTitle) {
+            inputTitle.addEventListener('input', () => {
+                titleWasManual = inputTitle.value.trim().length > 0;
+                updateDialogPreview(inputUrl.value.trim());
+            });
+        }
 
         inputUrl.addEventListener('input', () => {
             const rawVal = inputUrl.value.trim();

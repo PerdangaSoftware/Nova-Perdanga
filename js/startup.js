@@ -73,19 +73,19 @@
         const GOOGLE_FONT_SPECS = {
             'Lora': 'Lora:wght@400;500',
             'Comfortaa': 'Comfortaa:wght@300;400;500',
-            'DM Serif Display': 'DM+Serif+Display:ital@0;1',
+            'Philosopher': 'Philosopher:wght@400;700',
             'Inter': 'Inter:wght@300;400;500',
             'JetBrains Mono': 'JetBrains+Mono:wght@300;400;500',
             'Manrope': 'Manrope:wght@300;400;500',
             'Montserrat': 'Montserrat:wght@300;400;500',
             'Onest': 'Onest:wght@300;400;500',
             'Outfit': 'Outfit:wght@300;400;500',
-            'Playfair Display': 'Playfair+Display:wght@400;500',
+            'Grenze Gotisch': 'Grenze+Gotisch:wght@400;500',
             'Plus Jakarta Sans': 'Plus+Jakarta+Sans:wght@300;400;500',
             'Roboto Flex': 'Roboto+Flex:opsz,wght@8..144,300;8..144,400;8..144,500',
             'Fira Code': 'Fira+Code:wght@300;400;500',
             'Space Grotesk': 'Space+Grotesk:wght@300;400;500',
-            'Unbounded': 'Unbounded:wght@300;400;500'
+            'Jura': 'Jura:wght@300;400;500'
         };
 
         const loadNovaFont = (fontCss) => {
@@ -149,7 +149,10 @@
                     const c = JSON.parse(savedColor);
                     const amb = c.ambient || c;
                     const acc = c.accent || c;
-                    hideCss += `:root { --search-bg-r: ${amb.r}; --search-bg-g: ${amb.g}; --search-bg-b: ${amb.b}; --palette-r: ${amb.r}; --palette-g: ${amb.g}; --palette-b: ${amb.b}; --palette-accent-r: ${acc.r}; --palette-accent-g: ${acc.g}; --palette-accent-b: ${acc.b}; --palette-accent: rgb(${acc.r}, ${acc.g}, ${acc.b}); --palette-glow: rgba(${acc.r}, ${acc.g}, ${acc.b}, 0.35); --palette-border: rgba(${acc.r}, ${acc.g}, ${acc.b}, 0.3); --palette-glass: rgba(${amb.r}, ${amb.g}, ${amb.b}, var(--search-bg-opacity, 0.25)); }\n`;
+                    const clampByte = (v) => Math.max(0, Math.min(255, Math.round(Number(v) || 0)));
+                    const ar = clampByte(amb.r), ag = clampByte(amb.g), ab = clampByte(amb.b);
+                    const cr = clampByte(acc.r), cg = clampByte(acc.g), cb = clampByte(acc.b);
+                    hideCss += `:root { --search-bg-r: ${ar}; --search-bg-g: ${ag}; --search-bg-b: ${ab}; --palette-r: ${ar}; --palette-g: ${ag}; --palette-b: ${ab}; --palette-accent-r: ${cr}; --palette-accent-g: ${cg}; --palette-accent-b: ${cb}; --palette-accent: rgb(${cr}, ${cg}, ${cb}); --palette-glow: rgba(${cr}, ${cg}, ${cb}, 0.35); --palette-border: rgba(${cr}, ${cg}, ${cb}, 0.3); --palette-glass: rgba(${ar}, ${ag}, ${ab}, var(--search-bg-opacity, 0.25)); }\n`;
                 } catch {}
             }
         }
@@ -196,9 +199,16 @@
             const startupBgUrl = (startupBgType === 'wallhaven' && s.bgFrequency !== 'every_tab')
                 ? (localStorage.getItem('nova_active_wh_url') || localStorage.getItem('nova_startup_bg'))
                 : localStorage.getItem('nova_startup_bg');
-            const startupBgPos = localStorage.getItem('nova_startup_bg_pos') || '50';
+            const rawBgPos = parseInt(localStorage.getItem('nova_startup_bg_pos') || '50', 10);
+            const startupBgPos = Number.isFinite(rawBgPos) ? Math.max(0, Math.min(100, rawBgPos)) : 50;
+
+            const isSafeCssBgUrl = (u) => {
+                if (typeof u !== 'string' || !u || /['"()\\\r\n{}<>]/.test(u)) return false;
+                return /^(https?:\/\/|blob:|data:image\/(png|jpeg|webp|gif);base64,)/i.test(u);
+            };
 
             const applyBgStyles = (url) => {
+                if (!isSafeCssBgUrl(url)) return;
                 const bgStyle = document.createElement('style');
                 bgStyle.id = 'startup-bg-style';
                 bgStyle.textContent = `#bg-1 { background-image: url('${url}'); background-position: center ${startupBgPos}%; }`;
@@ -212,11 +222,14 @@
 
             if (startupBgId && startupBgType === 'local') {
                 try {
-                    const req = indexedDB.open('NovaPerdangaDB', 1);
+                    const req = indexedDB.open('NovaPerdangaDB', 2);
                     req.onupgradeneeded = (e) => {
                         const db = e.target.result;
                         if (!db.objectStoreNames.contains('images')) {
                             db.createObjectStore('images');
+                        }
+                        if (!db.objectStoreNames.contains('thumbs')) {
+                            db.createObjectStore('thumbs');
                         }
                     };
                     req.onsuccess = (e) => {

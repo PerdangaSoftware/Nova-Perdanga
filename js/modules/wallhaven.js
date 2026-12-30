@@ -7,6 +7,7 @@ const apiCache = new Map();
 const inFlightRequests = new Map();
 const MAX_WH_POOL = 200;
 let currentFetchSeq = 0;
+let cachedPool = null;
 
 function safeSetItem(key, value) {
     try {
@@ -19,7 +20,7 @@ export function resetWallhavenSession() {
     state.whFetchSeq = currentFetchSeq;
     apiCache.clear();
     inFlightRequests.clear();
-    isFetchingWallhaven = false;
+    cachedPool = [];
     state.currentWhOffset = 0;
     safeSetItem('nova_wh_pool', '[]');
     safeSetItem('nova_wh_preview_offset', '0');
@@ -29,17 +30,20 @@ export function resetWallhavenSession() {
 }
 
 export function getWallhavenPool() {
+    if (Array.isArray(cachedPool)) return cachedPool.slice();
     try {
         const pool = JSON.parse(localStorage.getItem('nova_wh_pool') || '[]');
-        if (Array.isArray(pool)) return pool;
-        return [];
+        cachedPool = Array.isArray(pool) ? pool : [];
+        return cachedPool.slice();
     } catch (e) {
+        cachedPool = [];
         return [];
     }
 }
 
 export function saveWallhavenPool(pool) {
     const bounded = pool.length > MAX_WH_POOL ? pool.slice(-MAX_WH_POOL) : pool;
+    cachedPool = bounded.slice();
     safeSetItem('nova_wh_pool', JSON.stringify(bounded));
 }
 
@@ -293,13 +297,13 @@ export async function saveCurrentWallhaven() {
                 newImg = {
                     id: 'img_wh_' + Date.now() + Math.floor(Math.random() * 100),
                     sourceUrl: currentBg,
-                    thumb: meta.thumb,
                     width: meta.width,
                     height: meta.height,
                     type: 'local',
                     positionY: 50
                 };
                 await idb.set(newImg.id, blob);
+                await idb.setThumb(newImg.id, meta.thumb);
             } catch(err) {
                 newImg = {
                     id: 'wallhaven_' + Date.now(),

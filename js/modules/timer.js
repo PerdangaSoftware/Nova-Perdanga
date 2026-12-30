@@ -1,7 +1,4 @@
-(function() {
-    'use strict';
-
-    const state = {
+const state = {
         isRunning: false,
         endTime: null,
         remaining: 600,
@@ -287,7 +284,7 @@
         };
     }
 
-    document.addEventListener('mousemove', (e) => {
+    function bindTimerGlobalListeners() { document.addEventListener('mousemove', (e) => {
         if (!dragData) return;
         const dx = e.clientX - dragData.startX;
         const dy = e.clientY - dragData.startY;
@@ -342,6 +339,8 @@
             elements.widget.style.top = state.widgetPos.y + 'px';
         }
     });
+
+    }
 
     function expand() {
         if (!elements.button || !elements.widget) return;
@@ -439,9 +438,9 @@
     function tick() {
         if (state.isRunning && state.endTime) {
             const now = Date.now();
-            state.remaining = Math.ceil((state.endTime - now) / 1000);
+            const nextRemaining = Math.ceil((state.endTime - now) / 1000);
 
-            if (state.remaining <= 0) {
+            if (nextRemaining <= 0) {
                 state.remaining = 0;
                 state.isRunning = false;
                 state.endTime = null;
@@ -454,7 +453,8 @@
                 if (elements.widget) elements.widget.classList.add('nova-timer-complete');
                 updateDisplay();
                 saveState();
-            } else {
+            } else if (nextRemaining !== state.remaining) {
+                state.remaining = nextRemaining;
                 updateDisplay();
             }
         }
@@ -757,7 +757,7 @@
         slider.style.background = `linear-gradient(to right, #14b8a6 0%, #14b8a6 ${val}%, rgba(255, 255, 255, 0.12) ${val}%, rgba(255, 255, 255, 0.12) 100%)`;
     }
 
-    chrome.storage.onChanged.addListener((changes, area) => {
+    function bindTimerStorageListener() { if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return; chrome.storage.onChanged.addListener((changes, area) => {
         if (area !== 'local') return;
 
         if (changes.nova_timer_state) {
@@ -779,6 +779,8 @@
                     state.widgetPos = newState.widgetPos || state.widgetPos;
                     applyPositions();
                 }
+
+                if (!settings.timerEnabled) return;
 
                 if (state.isRunning && !wasRunning) startInterval();
                 else if (!state.isRunning && wasRunning) {
@@ -836,6 +838,8 @@
         }
     });
 
+    }
+
     function restoreRunningOrAlarmState() {
         if (state.isRunning && state.endTime) {
             const now = Date.now();
@@ -862,20 +866,26 @@
                 if (elements.widget) elements.widget.classList.add('nova-timer-complete');
             } else {
                 state.isAlarmPlaying = false;
+                state.remaining = state.duration;
                 saveState();
             }
         }
     }
 
-    document.addEventListener('visibilitychange', () => {
+    function bindTimerVisibilityListener() { document.addEventListener('visibilitychange', () => {
         if (!document.hidden && settings.timerEnabled && state.isRunning) {
             tick();
         }
     });
 
-    async function init() {
+    }
+
+export async function initTimer() {
         if (isInitialized) return;
-        isInitialized = true;
+    isInitialized = true;
+    bindTimerGlobalListeners();
+    bindTimerStorageListener();
+    bindTimerVisibilityListener();
 
         originalTitle = document.title || "New Tab";
         await loadData();
@@ -888,10 +898,4 @@
         restoreRunningOrAlarmState();
         updateDisplay();
     }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
-})();
+export { parseCustomTimeInput, formatTime };

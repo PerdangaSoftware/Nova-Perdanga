@@ -1,5 +1,5 @@
 import state from './state.js';
-import { storage } from './storage.js';
+import { storage, resolveGalleryThumb } from './storage.js';
 import { updatePrevButtonState, updateActiveWallpaperCard } from './drawer-card.js';
 
 export async function renderLocalPreviews(explicitOffset = null) {
@@ -63,15 +63,18 @@ export async function renderLocalPreviews(explicitOffset = null) {
     if (!grid) return;
 
     const activeId = state.settings.selectedLocalBg || (gallery.length > 0 ? gallery[0].id : '');
+    const sliceThumbs = await Promise.all(currentSlice.map(img => resolveGalleryThumb(img)));
 
     try {
         const sliceData = {
             offset,
             total: gallery.length,
             activeId,
-            items: currentSlice.map(img => ({
+            items: currentSlice.map((img, i) => ({
                 id: img.id,
-                thumb: img.thumb || img.url
+                thumb: sliceThumbs[i],
+                width: img.width || null,
+                height: img.height || null
             }))
         };
         localStorage.setItem('nova_local_slice_cache', JSON.stringify(sliceData));
@@ -103,7 +106,7 @@ export async function renderLocalPreviews(explicitOffset = null) {
         item.type = 'button';
         item.className = 'wh-preview-item' + (isSelected ? ' selected' : '');
         item.dataset.id = img.id;
-        item.style.backgroundImage = `url('${img.thumb || img.url}')`;
+        item.style.backgroundImage = `url('${sliceThumbs[sliceIdx]}')`;
         item.title = label;
         item.setAttribute('aria-label', label);
         item.setAttribute('aria-pressed', String(isSelected));

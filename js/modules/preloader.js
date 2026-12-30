@@ -1,3 +1,4 @@
+import state from './state.js';
 import { idb } from './storage.js';
 
 export const BackgroundPreloader = (() => {
@@ -9,12 +10,17 @@ export const BackgroundPreloader = (() => {
         if (lruCache.has(key)) {
             lruCache.delete(key);
         } else if (lruCache.size >= MAX_LRU) {
-            const oldestKey = lruCache.keys().next().value;
-            const evicted = lruCache.get(oldestKey);
-            if (evicted && evicted.objectUrl && evicted.objectUrl.startsWith('blob:')) {
-                URL.revokeObjectURL(evicted.objectUrl);
+            for (const oldestKey of lruCache.keys()) {
+                const evicted = lruCache.get(oldestKey);
+                if (evicted && evicted.objectUrl && evicted.objectUrl === state.activeObjectUrl) {
+                    continue;
+                }
+                if (evicted && evicted.objectUrl && evicted.objectUrl.startsWith('blob:')) {
+                    URL.revokeObjectURL(evicted.objectUrl);
+                }
+                lruCache.delete(oldestKey);
+                break;
             }
-            lruCache.delete(oldestKey);
         }
         lruCache.set(key, data);
     };
@@ -27,18 +33,28 @@ export const BackgroundPreloader = (() => {
             lruCache.set(url, data);
             return Promise.resolve(data);
         }
-        if (queue.has(url)) return queue.get(url);
+        if (queue.has(url)) return queue.get(url).promise;
 
+        const controller = new AbortController();
         const promise = (async () => {
             try {
-                const res = await fetch(url, { priority: highPriority ? 'high' : 'low' });
+                const res = await fetch(url, { priority: highPriority ? 'high' : 'low', signal: controller.signal });
                 if (!res.ok) throw new Error("Fetch failed");
                 const blob = await res.blob();
+                if (controller.signal.aborted) {
+                    queue.delete(url);
+                    return null;
+                }
                 const objectUrl = URL.createObjectURL(blob);
                 
                 const img = new Image();
                 img.src = objectUrl;
                 await img.decode().catch(() => null);
+                if (controller.signal.aborted) {
+                    URL.revokeObjectURL(objectUrl);
+                    queue.delete(url);
+                    return null;
+                }
                 
                 const result = { objectUrl, blob };
                 addToLru(url, result);
@@ -46,11 +62,12 @@ export const BackgroundPreloader = (() => {
                 return result;
             } catch (e) {
                 queue.delete(url);
+                if (e && e.name === 'AbortError') return null;
                 return { objectUrl: url, blob: null };
             }
         })();
 
-        queue.set(url, promise);
+        queue.set(url, { promise, controller });
         return promise;
     };
 
@@ -62,7 +79,7 @@ export const BackgroundPreloader = (() => {
             lruCache.set(id, data);
             return Promise.resolve(data);
         }
-        if (queue.has(id)) return queue.get(id);
+        if (queue.has(id)) return queue.get(id).promise;
 
         const promise = (async () => {
             try {
@@ -88,7 +105,7 @@ export const BackgroundPreloader = (() => {
             }
         })();
 
-        queue.set(id, promise);
+        queue.set(id, { promise, controller: null });
         return promise;
     };
 
@@ -101,7 +118,7 @@ export const BackgroundPreloader = (() => {
             return Promise.resolve(data);
         }
         if (queue.has(key)) {
-            return queue.get(key);
+            return queue.get(key).promise;
         }
         return null;
     };
@@ -116,8 +133,9 @@ export const BackgroundPreloader = (() => {
 
     const maintain = (activeUrls) => {
         if (!Array.isArray(activeUrls)) return;
-        for (const [url, promise] of queue.entries()) {
+        for (const [url, entry] of queue.entries()) {
             if (!activeUrls.includes(url)) {
+                if (entry.controller) entry.controller.abort();
                 queue.delete(url);
             }
         }

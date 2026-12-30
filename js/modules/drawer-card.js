@@ -1,9 +1,10 @@
-import state from './state.js';
-import { storage, idb } from './storage.js';
+import state, { emit } from './state.js';
+import { storage, idb, resolveGalleryThumb } from './storage.js';
 import { isSameWallpaper, getCurrentScreenWallpaperUrl, loadBackground } from './background.js';
 import { getWallhavenPool } from './wallhaven.js';
-import { renderLocalPreviews } from './drawer-local.js';
-import { syncPreviewWithActiveWallpaper, updateWallhavenTags } from './drawer-wallhaven.js';
+import { formatUrl } from './shortcuts.js';
+
+const ALLOWED_VIEW_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
 const viewObjectUrls = new Map();
 
@@ -56,9 +57,12 @@ export function initActiveCardEvents() {
             if (!current) return;
             if (current.type === 'local') {
                 const blob = await idb.get(current.id);
-                if (blob) window.open(getViewObjectUrl(current.id, blob), '_blank', 'noopener');
+                if (blob && ALLOWED_VIEW_MIMES.has(blob.type)) {
+                    window.open(getViewObjectUrl(current.id, blob), '_blank', 'noopener');
+                }
             } else if (current.url) {
-                window.open(current.url, '_blank', 'noopener');
+                const safeUrl = formatUrl(current.url);
+                if (safeUrl) window.open(safeUrl, '_blank', 'noopener');
             }
         });
     }
@@ -76,6 +80,7 @@ export function initActiveCardEvents() {
             const imgToRemove = g[removeIdx];
             if (imgToRemove && imgToRemove.type === 'local') {
                 await idb.remove(imgToRemove.id);
+                await idb.removeThumb(imgToRemove.id);
                 if (viewObjectUrls.has(imgToRemove.id)) {
                     URL.revokeObjectURL(viewObjectUrls.get(imgToRemove.id));
                     viewObjectUrls.delete(imgToRemove.id);
@@ -105,7 +110,7 @@ export function initActiveCardEvents() {
 
             await storage.setGallery(g);
             await storage.setSettings(state.settings);
-            await renderLocalPreviews(curOffset);
+            emit('drawer:local_render', { offset: curOffset });
             if (state.settings.bgType === 'local') await loadBackground(false, false);
         });
     }
@@ -150,7 +155,7 @@ export function updatePreviewHighlight(activeTarget = null) {
 }
 
 export async function jumpToActiveWallpaper() {
-    await syncPreviewWithActiveWallpaper(null, true);
+    emit('preview:sync', { forceJump: true });
 }
 
 export async function updateActiveWallpaperCard() {
@@ -179,7 +184,8 @@ export async function updateActiveWallpaperCard() {
         activeCard.classList.remove('hidden');
         if (titleEl) titleEl.textContent = 'ON SCREEN (Local)';
         if (pulseBadge) pulseBadge.textContent = '● Active';
-        if (thumbEl) thumbEl.style.backgroundImage = `url('${current.thumb || current.url}')`;
+        const resolvedThumb = await resolveGalleryThumb(current);
+        if (thumbEl) thumbEl.style.backgroundImage = `url('${resolvedThumb}')`;
         if (resEl) resEl.textContent = (current.width && current.height) ? `${current.width}×${current.height}` : 'Local File';
         if (colorsEl) colorsEl.replaceChildren();
         if (viewBtn) {
@@ -267,7 +273,7 @@ export async function updateActiveWallpaperCard() {
         const btnWhDownload = document.getElementById('b_drawer_wh_download');
         if (btnWhDownload) btnWhDownload.classList.remove('hidden');
         if (whDetailsCard) whDetailsCard.classList.remove('hidden');
-        updateWallhavenTags(currentUrl);
+        emit('drawer:wh_tags', { url: currentUrl });
     }
 }
 

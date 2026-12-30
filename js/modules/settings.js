@@ -1,11 +1,10 @@
-import state, { defaultSettings, emit, on } from './state.js';
+import state, { defaultSettings, on } from './state.js';
 import { storage, saveSnapshot } from './storage.js';
 import { updateClockAndDate } from './clock.js';
 import { updateWeather } from './weather.js';
 import { loadBackground, preCalculateNextBackground, switchToNextWallpaper } from './background.js';
-import { resetWallhavenSession, doFetchWallhaven } from './wallhaven.js';
-import { syncPreviewWithActiveWallpaper, toggleWhDrawer } from './drawer.js';
-import { applyShortcutsLayout, initShortcuts } from './shortcuts.js';
+import { syncPreviewWithActiveWallpaper, toggleWhDrawer, reloadWallhavenCatalog } from './drawer.js';
+import { applyShortcutsLayout, renderShortcuts } from './shortcuts.js';
 import { applyPalette, showToast } from './utils.js';
 import {
     BUILTIN_BANGS,
@@ -51,10 +50,8 @@ export function initWallhavenColorGrid() {
             e.stopPropagation();
             const newColor = (state.settings.wallhavenColor === hex) ? '' : hex;
             state.settings.wallhavenColor = newColor;
-            resetWallhavenSession();
-            await storage.setSettings(state.settings);
             updateWallhavenColorUI();
-            await doFetchWallhaven(1);
+            await reloadWallhavenCatalog({ save: true });
             if (state.settings.bgType === 'wallhaven') {
                 loadBackground(true, false);
             }
@@ -451,9 +448,12 @@ export function initSettingsUI() {
     const weatherProvider = document.getElementById('i_weather_provider');
     if (weatherProvider) weatherProvider.addEventListener('change', e => updateSetting('weatherProvider', e.target.value, () => updateWeather(true)));
 
-    on('weather:setProvider', (provider) => {
+    on('weather:setProvider', (payload) => {
+        const provider = typeof payload === 'string' ? payload : payload?.provider;
+        const skipFetch = typeof payload === 'object' && Boolean(payload?.skipFetch);
+        if (!provider) return;
         if (weatherProvider) weatherProvider.value = provider;
-        updateSetting('weatherProvider', provider, () => updateWeather(true));
+        updateSetting('weatherProvider', provider, skipFetch ? null : () => updateWeather(true));
     });
 
     const greetingsEnable = document.getElementById('i_greetings_enable');
@@ -680,7 +680,7 @@ export function initSettingsUI() {
             localStorage.removeItem('nova_weather_cache');
             localStorage.removeItem('nova_detailed_weather_cache_v6');
             applySettingsToDOM();
-            initShortcuts();
+            renderShortcuts();
             updateWeather(true);
             loadBackground(false, false);
             if (bangsModal?.open) renderBangsManager();

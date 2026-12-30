@@ -30,7 +30,6 @@ export const defaultSettings = {
     selectedLocalBg: "",
     bgBlur: 0,
     bgBrightness: 100,
-    bgFadeEnabled: true, 
     bgFade: 1000,
     searchBlur: 10,
     searchWidth: 500,

@@ -418,6 +418,39 @@
         }
     } catch {}
 
+    const normalizeSafeHttpUrl = (raw) => {
+        let u = String(raw || '').trim();
+        if (!u) return '';
+        if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(u)) u = 'https://' + u;
+        try {
+            const parsed = new URL(u);
+            return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? u : '';
+        } catch {
+            return '';
+        }
+    };
+
+    const sanitizeWeatherSvg = (rawSvg) => {
+        if (typeof rawSvg !== 'string' || !rawSvg.trim().startsWith('<svg')) return null;
+        try {
+            const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+            const root = doc.documentElement;
+            if (!root || root.tagName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return null;
+            const allowedTags = new Set(['svg', 'circle', 'g', 'line', 'path']);
+            const nodes = [root, ...root.querySelectorAll('*')];
+            for (const el of nodes) {
+                if (!allowedTags.has(el.tagName.toLowerCase())) return null;
+                for (const attr of Array.from(el.attributes)) {
+                    const name = attr.name.toLowerCase();
+                    if (name.startsWith('on') || name === 'style' || name.includes('href')) return null;
+                }
+            }
+            return document.importNode(root, true);
+        } catch {
+            return null;
+        }
+    };
+
     try {
         const wEl = document.getElementById('weather');
         if (s.weatherEnabled === false) {
@@ -431,10 +464,12 @@
                 const iconEl = document.getElementById('weather-icon');
                 if (tempEl && w.temp) tempEl.textContent = w.temp;
                 if (descEl && w.desc) descEl.textContent = w.desc;
-                if (iconEl && typeof w.iconSvg === 'string' && w.iconSvg.startsWith('<svg') && !/<script|on\w+=/i.test(w.iconSvg)) {
-                    iconEl.innerHTML = w.iconSvg;
+                if (iconEl && w.iconSvg) {
+                    const safeSvg = sanitizeWeatherSvg(w.iconSvg);
+                    if (safeSvg) iconEl.replaceChildren(safeSvg);
                 }
-                if (w.serviceUrl) wEl.href = w.serviceUrl;
+                const safeServiceUrl = normalizeSafeHttpUrl(w.serviceUrl);
+                if (safeServiceUrl) wEl.href = safeServiceUrl;
                 wEl.classList.remove('hidden');
             }
         }
@@ -466,22 +501,11 @@
                 music: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shortcut-fallback-icon"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>',
                 chat: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shortcut-fallback-icon"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>'
             };
-            const normalizeSafeUrl = (raw) => {
-                let u = String(raw || '').trim();
-                if (!u) return '';
-                if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(u)) u = 'https://' + u;
-                try {
-                    const parsed = new URL(u);
-                    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? u : '';
-                } catch {
-                    return '';
-                }
-            };
             const shortcuts = Array.isArray(s.shortcuts) ? s.shortcuts : [];
             if (shortcuts.length > 0) {
                 grid.innerHTML = '';
                 shortcuts.slice(0, 8).forEach(item => {
-                    const safeUrl = normalizeSafeUrl(item.url);
+                    const safeUrl = normalizeSafeHttpUrl(item.url);
                     if (!safeUrl) return;
                     const itemEl = document.createElement('a');
                     itemEl.className = 'shortcut-item';

@@ -19,6 +19,7 @@ export {
     changeWallhavenPreviewOffset,
     selectWallhavenPreviewImage,
     updateWallhavenCategoryChips,
+    reloadWallhavenCatalog,
     submitDrawerQuery,
     searchWallhavenTag,
     updateWallhavenTags
@@ -69,7 +70,15 @@ export function initDrawer() {
     initActiveCardEvents();
 
     on('preview:sync', async (detail) => {
-        await syncPreviewWithActiveWallpaper(detail?.currentUrl);
+        await syncPreviewWithActiveWallpaper(detail?.currentUrl, Boolean(detail?.forceJump));
+    });
+
+    on('drawer:local_render', async (detail) => {
+        await renderLocalPreviews(detail?.offset ?? null);
+    });
+
+    on('drawer:wh_tags', (detail) => {
+        updateWallhavenTags(detail?.url);
     });
 
     on('preview:rerender', () => {

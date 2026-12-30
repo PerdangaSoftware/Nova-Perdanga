@@ -8,6 +8,7 @@ import { initDrawer, toggleWhDrawer, hydrateDrawerHeader } from './modules/drawe
 import { initHotkeys } from './modules/hotkeys.js';
 import { loadBackground } from './modules/background.js';
 import { initShortcuts } from './modules/shortcuts.js';
+import { initTimer } from './modules/timer.js';
 
 if (localStorage.getItem('nova_settings_open') === '1') {
     toggleSettings(true);
@@ -31,6 +32,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initDrawer();
     initHotkeys();
     initWallhavenColorGrid();
+    initTimer();
 
     try {
         await initSettings();

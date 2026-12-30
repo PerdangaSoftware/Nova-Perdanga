@@ -455,7 +455,9 @@ export async function updateWallhavenTags(wallpaperUrl, isImmediate = false) {
             const data = await res.json();
             if (thisSeq !== currentWhTagsSeq) return;
 
-            const tags = (data && data.data && Array.isArray(data.data.tags)) ? data.data.tags : [];
+            const tags = (data && data.data && Array.isArray(data.data.tags))
+                ? data.data.tags.filter(t => t && typeof t.name === 'string' && t.name.trim()).map(t => ({ name: t.name }))
+                : [];
             whTagsCache.set(id, tags);
             saveWhTagsCache();
 

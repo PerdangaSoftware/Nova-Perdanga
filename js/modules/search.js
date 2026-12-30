@@ -343,6 +343,10 @@ export function initSearch() {
 
     searchClearBtn.addEventListener('mousedown', (e) => {
         e.preventDefault();
+        if (currentAbortController) {
+            currentAbortController.abort();
+            currentAbortController = null;
+        }
         searchInput.value = '';
         originalQuery = '';
         toggleClearBtn();
@@ -607,6 +611,10 @@ export function initSearch() {
 
         const trimmed = val.trim();
         if (!trimmed) {
+            if (currentAbortController) {
+                currentAbortController.abort();
+                currentAbortController = null;
+            }
             hideSuggestions();
             hideHud();
             currentSuggestions = [];
@@ -614,6 +622,10 @@ export function initSearch() {
         }
 
         if (val.startsWith('!')) {
+            if (currentAbortController) {
+                currentAbortController.abort();
+                currentAbortController = null;
+            }
             const bangs = getActiveBangs();
             const spaceIdx = val.indexOf(' ');
             if (spaceIdx !== -1) {

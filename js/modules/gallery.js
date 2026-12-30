@@ -1,7 +1,7 @@
 import state, { emit, defaultSettings } from './state.js';
-import { storage, idb } from './storage.js';
-import { createZip, parseZip, generateThumbnailMeta, base64ToBlob, showToast } from './utils.js';
-import { loadBackground, preCalculateNextBackground } from './background.js';
+import { storage, idb, clearDerivedCaches, resolveGalleryThumb } from './storage.js';
+import { createZipAsync, parseZip, generateThumbnailMeta, base64ToBlob, showToast } from './utils.js';
+import { loadBackground } from './background.js';
 import { formatUrl } from './shortcuts.js';
 import {
     BUILTIN_BANGS,
@@ -11,6 +11,47 @@ import {
 } from './search.js';
 
 const VALID_PRESET_ICONS = new Set(['web', 'film', 'code', 'star', 'game', 'music', 'chat']);
+const ALLOWED_RASTER_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const RASTER_DATA_URL_RE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const ALLOWED_FONTS = new Set([
+    "'Onest', sans-serif", "'Outfit', sans-serif", "'Inter', sans-serif",
+    "'Plus Jakarta Sans', sans-serif", "'Montserrat', sans-serif", "'Manrope', sans-serif",
+    "'Jura', sans-serif", "'Space Grotesk', sans-serif", "'Comfortaa', sans-serif",
+    "'Roboto Flex', sans-serif", "'Grenze Gotisch', serif", "'Philosopher', sans-serif",
+    "'Lora', serif", "'JetBrains Mono', monospace", "'Fira Code', monospace"
+]);
+
+function sanitizeGalleryThumb(rawThumb) {
+    if (typeof rawThumb !== 'string') return '';
+    if (RASTER_DATA_URL_RE.test(rawThumb)) return rawThumb;
+    return formatUrl(rawThumb);
+}
+
+export function sanitizeGalleryItem(rawItem) {
+    if (!rawItem || typeof rawItem !== 'object' || typeof rawItem.id !== 'string' || !rawItem.id.trim()) {
+        return null;
+    }
+    const id = rawItem.id.trim().slice(0, 120);
+    if (id.includes('/') || id.includes('\\') || id.includes('..')) return null;
+    const type = rawItem.type === 'wallhaven' ? 'wallhaven' : 'local';
+    const pos = Number(rawItem.positionY);
+    const item = {
+        id,
+        type,
+        positionY: Number.isFinite(pos) ? Math.max(0, Math.min(100, Math.round(pos))) : 50
+    };
+    const w = Number(rawItem.width);
+    const h = Number(rawItem.height);
+    if (Number.isFinite(w) && w > 0 && w <= 32768) item.width = Math.round(w);
+    if (Number.isFinite(h) && h > 0 && h <= 32768) item.height = Math.round(h);
+    const safeUrl = formatUrl(rawItem.url);
+    if (safeUrl) item.url = safeUrl;
+    const safeSourceUrl = formatUrl(rawItem.sourceUrl);
+    if (safeSourceUrl) item.sourceUrl = safeSourceUrl;
+    const safeThumb = sanitizeGalleryThumb(rawItem.thumb);
+    if (safeThumb) item.thumb = safeThumb;
+    return item;
+}
 
 function getAppVersion() {
     if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
@@ -21,9 +62,14 @@ function getAppVersion() {
 
 export function sanitizeImportedSettings(raw) {
     if (!raw || typeof raw !== 'object') return null;
-    const s = { ...defaultSettings, ...raw };
+    const s = structuredClone(defaultSettings);
+    for (const key of Object.keys(defaultSettings)) {
+        if (Object.prototype.hasOwnProperty.call(raw, key) && raw[key] !== undefined) {
+            s[key] = raw[key];
+        }
+    }
 
-    if (typeof s.font !== 'string' || !s.font.trim() || /[;{}<>]/.test(s.font)) {
+    if (typeof s.font !== 'string' || !ALLOWED_FONTS.has(s.font)) {
         s.font = defaultSettings.font;
     }
     if (typeof s.textColor !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(s.textColor)) {
@@ -47,6 +93,29 @@ export function sanitizeImportedSettings(raw) {
     if (!['sequential', 'random'].includes(s.localOrder)) {
         s.localOrder = defaultSettings.localOrder;
     }
+    if (!['search', 'latest', 'hot', 'top', 'random'].includes(s.wallhavenMode)) {
+        s.wallhavenMode = defaultSettings.wallhavenMode;
+    }
+    if (!['1d', '3d', '1w', '1M', '3M', '1y'].includes(s.wallhavenTopRange)) {
+        s.wallhavenTopRange = defaultSettings.wallhavenTopRange;
+    }
+    if (!['atleast', 'exact'].includes(s.wallhavenResolutionMode)) {
+        s.wallhavenResolutionMode = defaultSettings.wallhavenResolutionMode;
+    }
+    s.wallhavenQuery = typeof s.wallhavenQuery === 'string' ? s.wallhavenQuery.trim().slice(0, 120) : defaultSettings.wallhavenQuery;
+    s.wallhavenResolution = (typeof s.wallhavenResolution === 'string' && /^(|\d{3,4}x\d{3,4})$/.test(s.wallhavenResolution)) ? s.wallhavenResolution : '';
+    s.wallhavenRatio = (typeof s.wallhavenRatio === 'string' && /^(|\d{1,2}x\d{1,2}(,\d{1,2}x\d{1,2})*)$/.test(s.wallhavenRatio)) ? s.wallhavenRatio : '';
+    s.wallhavenQueue = Array.isArray(s.wallhavenQueue)
+        ? s.wallhavenQueue.slice(0, 50).map(u => formatUrl(u)).filter(Boolean)
+        : [];
+    s.wallhavenHistory = Array.isArray(s.wallhavenHistory)
+        ? s.wallhavenHistory.slice(-50).map(u => formatUrl(u)).filter(Boolean)
+        : [];
+    s.localHistory = Array.isArray(s.localHistory)
+        ? s.localHistory.slice(-50).filter(id => typeof id === 'string' && id.trim()).map(id => id.trim().slice(0, 120))
+        : [];
+    s.selectedLocalBg = typeof s.selectedLocalBg === 'string' ? s.selectedLocalBg.trim().slice(0, 120) : '';
+    s.weatherCity = typeof s.weatherCity === 'string' ? s.weatherCity.trim().slice(0, 80) : '';
     if (!['bottom', 'top'].includes(s.shortcutsPosition)) {
         s.shortcutsPosition = defaultSettings.shortcutsPosition;
     }
@@ -58,6 +127,10 @@ export function sanitizeImportedSettings(raw) {
     }
     if (!['auto', 'openmeteo', 'metno', '7timer', 'wttr'].includes(s.weatherProvider)) {
         s.weatherProvider = defaultSettings.weatherProvider;
+    }
+
+    for (const boolKey of ['searchAutoColor', 'shortcutsEnabled', 'timeEnabled', 'time12h', 'timeSeconds', 'dateEnabled', 'weatherEnabled', 'greetingsEnabled']) {
+        s[boolKey] = Boolean(s[boolKey]);
     }
 
     if (Array.isArray(s.shortcuts)) {
@@ -182,6 +255,10 @@ export async function uploadLocalImages(files) {
     let failedCount = 0;
 
     for (const file of files) {
+        if (!ALLOWED_RASTER_MIMES.has(file.type)) {
+            failedCount++;
+            continue;
+        }
         const meta = await generateThumbnailMeta(file);
         if (!meta) {
             failedCount++;
@@ -189,13 +266,13 @@ export async function uploadLocalImages(files) {
         }
         const newImg = {
             id: 'img_' + Date.now() + Math.random().toString(36).substring(2, 7),
-            thumb: meta.thumb,
             width: meta.width,
             height: meta.height,
             type: 'local',
             positionY: 50
         };
         await idb.set(newImg.id, file);
+        await idb.setThumb(newImg.id, meta.thumb);
         gallery.unshift(newImg);
         settings.selectedLocalBg = newImg.id;
         uploadedCount++;
@@ -237,8 +314,11 @@ export async function downloadAllWallpapersZip(btnElement = null) {
 
             if (item.type === 'local') {
                 blob = await idb.get(item.id);
-                if (!blob && item.thumb && item.thumb.startsWith('data:')) {
-                    blob = await base64ToBlob(item.thumb);
+                if (!blob) {
+                    const thumb = await resolveGalleryThumb(item);
+                    if (thumb && thumb.startsWith('data:')) {
+                        blob = await base64ToBlob(thumb);
+                    }
                 }
             } else if (item.type === 'wallhaven' || item.url) {
                 try {
@@ -285,8 +365,7 @@ export async function downloadAllWallpapersZip(btnElement = null) {
                 }
                 usedNames.add(finalName);
 
-                const arrayBuffer = await blob.arrayBuffer();
-                filesToZip.push({ name: finalName, data: new Uint8Array(arrayBuffer) });
+                filesToZip.push({ name: finalName, blob });
             }
         }
 
@@ -295,7 +374,7 @@ export async function downloadAllWallpapersZip(btnElement = null) {
         if (btn) btn.innerHTML = "Creating ZIP...";
         await new Promise(r => setTimeout(r, 10));
 
-        const zipBlob = createZip(filesToZip);
+        const zipBlob = await createZipAsync(filesToZip);
         const zipUrl = URL.createObjectURL(zipBlob);
         const a = document.createElement('a');
         a.href = zipUrl;
@@ -384,10 +463,9 @@ export function initGallery() {
                     }
 
                     if (blob) {
-                        const arrayBuffer = await blob.arrayBuffer();
                         zipFiles.push({
                             name: `images/${item.id}`,
-                            data: new Uint8Array(arrayBuffer)
+                            blob
                         });
                     }
                 }
@@ -414,7 +492,7 @@ export function initGallery() {
                 btnExport.innerHTML = "Creating ZIP...";
                 await new Promise(r => setTimeout(r, 0));
 
-                const zipBlob = createZip(zipFiles);
+                const zipBlob = await createZipAsync(zipFiles);
                 const downloadUrl = URL.createObjectURL(zipBlob);
                 
                 const downloadAnchorNode = document.createElement('a');
@@ -458,12 +536,17 @@ export function initGallery() {
                 const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
                 const isZip = (head[0] === 0x50 && head[1] === 0x4B && head[2] === 0x03 && head[3] === 0x04) || file.name.endsWith('.zip');
 
-                const commitBackup = async (importedData, preparedBlobs, preparedGallery) => {
+                const commitBackup = async (importedData, preparedBlobs, preparedThumbs, preparedGallery) => {
                     const sanitizedSettings = sanitizeImportedSettings(importedData.settings);
+                    clearDerivedCaches();
                     if (preparedGallery !== null) {
                         await idb.clear();
+                        await idb.clearThumbs();
                         for (const [id, blob] of preparedBlobs) {
                             await idb.set(id, blob);
+                        }
+                        for (const [id, thumb] of preparedThumbs) {
+                            await idb.setThumb(id, thumb);
                         }
                         await storage.setGallery(preparedGallery);
                     }
@@ -496,20 +579,20 @@ export function initGallery() {
                     }
 
                     const preparedBlobs = [];
+                    const preparedThumbs = [];
                     let preparedGallery = null;
 
                     if (Array.isArray(importedData.gallery)) {
                         preparedGallery = [];
                         const total = importedData.gallery.length;
                         for (let i = 0; i < total; i++) {
-                            const rawItem = importedData.gallery[i];
-                            if (!rawItem || typeof rawItem !== 'object' || typeof rawItem.id !== 'string' || !rawItem.id.trim()) {
+                            const item = sanitizeGalleryItem(importedData.gallery[i]);
+                            if (!item) {
                                 continue;
                             }
                             if (btnLabel) btnLabel.innerHTML = `Importing (${i + 1}/${total})...`;
                             await new Promise(r => setTimeout(r, 0));
 
-                            const item = { ...rawItem };
                             const imgKey = `images/${item.id}`;
                             if (files[imgKey]) {
                                 const imgData = files[imgKey];
@@ -523,16 +606,21 @@ export function initGallery() {
 
                                 const meta = await generateThumbnailMeta(blob);
                                 if (meta) {
-                                    item.thumb = meta.thumb;
+                                    preparedThumbs.push([item.id, meta.thumb]);
                                     if (!item.width) item.width = meta.width;
                                     if (!item.height) item.height = meta.height;
                                 }
+                            } else if (item.thumb && item.thumb.startsWith('data:')) {
+                                preparedThumbs.push([item.id, item.thumb]);
+                            }
+                            if (item.thumb && item.thumb.startsWith('data:')) {
+                                delete item.thumb;
                             }
                             preparedGallery.push(item);
                         }
                     }
 
-                    await commitBackup(importedData, preparedBlobs, preparedGallery);
+                    await commitBackup(importedData, preparedBlobs, preparedThumbs, preparedGallery);
                 } else {
                     const fileContent = await file.text();
                     await new Promise(r => setTimeout(r, 10));
@@ -544,15 +632,25 @@ export function initGallery() {
                     }
 
                     const preparedBlobs = [];
+                    const preparedThumbs = [];
                     const preparedGallery = Array.isArray(importedData.gallery)
-                        ? importedData.gallery.filter(g => g && typeof g === 'object' && typeof g.id === 'string' && g.id.trim()).map(g => ({ ...g }))
+                        ? importedData.gallery.map(sanitizeGalleryItem).filter(Boolean)
                         : null;
+
+                    if (preparedGallery) {
+                        for (const gItem of preparedGallery) {
+                            if (gItem.thumb && gItem.thumb.startsWith('data:')) {
+                                preparedThumbs.push([gItem.id, gItem.thumb]);
+                                delete gItem.thumb;
+                            }
+                        }
+                    }
 
                     if (importedData.images && typeof importedData.images === 'object') {
                         const imageEntries = Object.entries(importedData.images);
                         for (let i = 0; i < imageEntries.length; i++) {
                             const [id, base64] = imageEntries[i];
-                            if (typeof base64 !== 'string' || !base64.startsWith('data:image/')) continue;
+                            if (typeof base64 !== 'string' || !RASTER_DATA_URL_RE.test(base64)) continue;
                             if (btnLabel) btnLabel.innerHTML = `Importing (${i + 1}/${imageEntries.length})...`;
                             await new Promise(r => setTimeout(r, 0));
 
@@ -561,10 +659,10 @@ export function initGallery() {
 
                             if (preparedGallery) {
                                 const gItem = preparedGallery.find(g => g.id === id);
-                                if (gItem && (!gItem.thumb || !gItem.thumb.startsWith('data:'))) {
+                                if (gItem && !preparedThumbs.some(([tid]) => tid === id)) {
                                     const meta = await generateThumbnailMeta(blob);
                                     if (meta) {
-                                        gItem.thumb = meta.thumb;
+                                        preparedThumbs.push([id, meta.thumb]);
                                         if (!gItem.width) gItem.width = meta.width;
                                         if (!gItem.height) gItem.height = meta.height;
                                     }
@@ -573,7 +671,7 @@ export function initGallery() {
                         }
                     }
 
-                    await commitBackup(importedData, preparedBlobs, preparedGallery);
+                    await commitBackup(importedData, preparedBlobs, preparedThumbs, preparedGallery);
                 }
 
                 if (btnLabel) {
@@ -582,6 +680,8 @@ export function initGallery() {
                 }
                 setTimeout(() => window.location.reload(), 1200);
             } catch (err) {
+                console.error('Backup import failed:', err);
+                showToast(err?.message || 'Invalid backup file');
                 if (btnLabel) {
                     btnLabel.innerHTML = "Invalid File";
                     btnLabel.style.color = "var(--accent-red)";
