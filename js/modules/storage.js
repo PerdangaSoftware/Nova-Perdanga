@@ -118,7 +118,7 @@ export function clearDerivedCaches() {
             'nova_wh_pool', 'nova_wh_preview_offset', 'nova_wh_api_page',
             'nova_wh_total', 'nova_wh_seed', 'nova_wh_tags_cache',
             'nova_local_slice_cache', 'nova_local_preview_offset', 'nova_gallery_count',
-            'nova_palette_cache', 'nova_weather_cache', 'nova_detailed_weather_cache_v6',
+            'nova_palette_cache', 'nova_weather_cache', 'nova_detailed_weather_cache_v6', 'nova_detailed_weather_cache_v7',
             'nova_timer_settings_cache', 'nova_last_change'
         ]) {
             localStorage.removeItem(key);

@@ -18,7 +18,8 @@ import {
     parseMetNorwaySymbol,
     parse7TimerWeather,
     parseWttrIsDay,
-    formatTemperature
+    formatTemperature,
+    buildSmoothSplinePath
 } from '../js/modules/weather.js';
 import {
     normalizeBangKey,
@@ -377,4 +378,18 @@ test('sanitizeGalleryItem and sanitizeImportedSettings strip unsafe fields and u
     assert.equal(sanitized.wallhavenTopRange, '1M');
     assert.equal(sanitized.wallhavenResolution, '');
     assert.deepEqual(sanitized.wallhavenQueue, ['https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.jpg']);
+});
+
+test('buildSmoothSplinePath generates valid cubic Bezier path for daily temperature curves', () => {
+    assert.equal(buildSmoothSplinePath([]), '');
+    assert.equal(buildSmoothSplinePath([{ x: 50, y: 20 }]), 'M 50.00 20.00');
+    const d = buildSmoothSplinePath([
+        { x: 50, y: 20 },
+        { x: 150, y: 40 },
+        { x: 250, y: 30 }
+    ]);
+    assert.equal(
+        d,
+        'M 50.00 20.00 C 100.00 20.00, 100.00 40.00, 150.00 40.00 C 200.00 40.00, 200.00 30.00, 250.00 30.00'
+    );
 });

@@ -67,6 +67,40 @@ function getTempColorHex(tempVal, isFahrenheit) {
 }
 
 
+export function buildSmoothSplinePath(points) {
+    if (!Array.isArray(points) || points.length === 0) return '';
+    if (points.length === 1) {
+        return `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+    }
+    const fmt = (n) => Number(n).toFixed(2);
+    let d = `M ${fmt(points[0].x)} ${fmt(points[0].y)}`;
+    for (let i = 0; i < points.length - 1; i++) {
+        const p0 = points[i];
+        const p1 = points[i + 1];
+        const midX = (p0.x + p1.x) / 2;
+        d += ` C ${fmt(midX)} ${fmt(p0.y)}, ${fmt(midX)} ${fmt(p1.y)}, ${fmt(p1.x)} ${fmt(p1.y)}`;
+    }
+    return d;
+}
+
+function formatDegreeShort(val, fallbackStr = '--') {
+    if (typeof val === 'number' && Number.isFinite(val)) {
+        let rounded = Math.round(val);
+        if (Object.is(rounded, -0) || rounded === -0) rounded = 0;
+        return rounded < 0 ? `−${Math.abs(rounded)}°` : `${rounded}°`;
+    }
+    return String(fallbackStr || '--').replace(/[CF]$/i, '').replace('-', '−');
+}
+
+function formatColumnSubdate(item, idx, prevItem) {
+    if (idx === 0) return 'Today';
+    if (item.dayNum && item.monthNum) {
+        const monthChanged = !prevItem || prevItem.monthNum !== item.monthNum || item.dayNum === '01';
+        return monthChanged ? `${item.dayNum}.${item.monthNum}` : item.dayNum;
+    }
+    return item.date || '';
+}
+
 export function renderWeatherCard(data, serviceUrl) {
     const card = document.getElementById('weather-card');
     if (!card || !data) return;
@@ -156,89 +190,161 @@ export function renderWeatherCard(data, serviceUrl) {
         if (dailyLabelEl && data.daily.length > 0) {
             dailyLabelEl.textContent = `${data.daily.length}-Day Forecast`;
         }
-        const numericMins = data.daily.map(d => d.minVal).filter(v => typeof v === 'number' && !isNaN(v));
-        const numericMaxs = data.daily.map(d => d.maxVal).filter(v => typeof v === 'number' && !isNaN(v));
-        const hasRange = numericMins.length > 0 && numericMaxs.length > 0;
-        const globalMin = hasRange ? Math.min(...numericMins) : 0;
-        const globalMax = hasRange ? Math.max(...numericMaxs) : 100;
-        const span = Math.max(1, globalMax - globalMin);
+        const days = data.daily;
+        const count = days.length;
+        if (count === 0) {
+            dailyListEl.replaceChildren();
+        } else {
+            const numericMins = days.map(d => d.minVal).filter(v => typeof v === 'number' && !isNaN(v));
+            const numericMaxs = days.map(d => d.maxVal).filter(v => typeof v === 'number' && !isNaN(v));
+            const hasRange = numericMins.length > 0 && numericMaxs.length > 0;
+            const globalMin = hasRange ? Math.min(...numericMins) : 0;
+            const globalMax = hasRange ? Math.max(...numericMaxs) : 10;
+            const span = Math.max(1, globalMax - globalMin);
 
-        const dailyNodes = data.daily.map((item, idx) => {
-            let leftPct = 0;
-            let widthPct = 100;
-            if (hasRange && typeof item.minVal === 'number' && typeof item.maxVal === 'number') {
-                const rawLeft = ((item.minVal - globalMin) / span) * 100;
-                const rawWidth = ((item.maxVal - item.minVal) / span) * 100;
-                widthPct = Math.max(16, Math.min(100, rawWidth));
-                leftPct = Math.max(0, Math.min(100 - widthPct, rawLeft - Math.max(0, widthPct - rawWidth) / 2));
+            const graphH = 88;
+            const padTop = 14;
+            const padBottom = 14;
+            const usableH = graphH - padTop - padBottom;
+            const colUnit = 100;
+            const svgW = count * colUnit;
+
+            const toY = (val, fallbackPct) => {
+                if (!hasRange || typeof val !== 'number' || isNaN(val)) {
+                    return (fallbackPct / 100) * graphH;
+                }
+                const norm = (val - globalMin) / span;
+                return padTop + (1 - norm) * usableH;
+            };
+
+            const maxPts = [];
+            const minPts = [];
+            for (let i = 0; i < count; i++) {
+                const cx = (i + 0.5) * colUnit;
+                maxPts.push({ x: cx, y: toY(days[i].maxVal, 28) });
+                minPts.push({ x: cx, y: toY(days[i].minVal, 74) });
             }
 
-            const row = document.createElement('div');
-            row.className = idx === 0 ? 'wc-daily-item wc-daily-item--today' : 'wc-daily-item';
+            const chartWrap = document.createElement('div');
+            chartWrap.className = 'wc-daily-chart';
+            chartWrap.style.setProperty('--wc-days', String(count));
 
-            const dayCol = document.createElement('div');
-            dayCol.className = 'wc-daily-day';
+            const svgNS = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(svgNS, 'svg');
+            svg.setAttribute('class', 'wc-daily-svg');
+            svg.setAttribute('viewBox', `0 0 ${svgW} ${graphH}`);
+            svg.setAttribute('preserveAspectRatio', 'none');
+            svg.setAttribute('aria-hidden', 'true');
 
-            const dayName = document.createElement('span');
-            dayName.className = 'wc-daily-name';
-            dayName.textContent = item.day || '';
-            dayCol.appendChild(dayName);
+            const maxSplineD = buildSmoothSplinePath(maxPts);
 
-            if (item.date) {
-                const dayDate = document.createElement('span');
-                dayDate.className = 'wc-daily-date';
-                dayDate.textContent = item.date;
-                dayCol.appendChild(dayDate);
+            const defs = document.createElementNS(svgNS, 'defs');
+            const grad = document.createElementNS(svgNS, 'linearGradient');
+            grad.setAttribute('id', 'wc-max-area-grad');
+            grad.setAttribute('x1', '0');
+            grad.setAttribute('y1', '0');
+            grad.setAttribute('x2', '0');
+            grad.setAttribute('y2', '1');
+            const stopTop = document.createElementNS(svgNS, 'stop');
+            stopTop.setAttribute('offset', '0%');
+            stopTop.setAttribute('stop-color', '#60a5fa');
+            stopTop.setAttribute('stop-opacity', '0.18');
+            const stopBot = document.createElementNS(svgNS, 'stop');
+            stopBot.setAttribute('offset', '100%');
+            stopBot.setAttribute('stop-color', '#60a5fa');
+            stopBot.setAttribute('stop-opacity', '0');
+            grad.append(stopTop, stopBot);
+            defs.appendChild(grad);
+
+            const areaPath = document.createElementNS(svgNS, 'path');
+            areaPath.setAttribute('class', 'wc-spline-area');
+            if (maxPts.length >= 2) {
+                const first = maxPts[0];
+                const last = maxPts[maxPts.length - 1];
+                areaPath.setAttribute('d', `${maxSplineD} L ${last.x.toFixed(2)} ${graphH} L ${first.x.toFixed(2)} ${graphH} Z`);
             }
 
-            const iconSpan = document.createElement('span');
-            iconSpan.className = 'wc-daily-icon';
-            renderWeatherSvg(iconSpan, item.iconKey, item.icon, item.desc);
+            const minPath = document.createElementNS(svgNS, 'path');
+            minPath.setAttribute('class', 'wc-spline-min');
+            minPath.setAttribute('d', buildSmoothSplinePath(minPts));
+            minPath.setAttribute('vector-effect', 'non-scaling-stroke');
 
-            const descSpan = document.createElement('span');
-            descSpan.className = 'wc-daily-desc';
-            descSpan.textContent = item.desc || '';
+            const maxPath = document.createElementNS(svgNS, 'path');
+            maxPath.setAttribute('class', 'wc-spline-max');
+            maxPath.setAttribute('d', maxSplineD);
+            maxPath.setAttribute('vector-effect', 'non-scaling-stroke');
 
-            const rangeWrap = document.createElement('div');
-            rangeWrap.className = 'wc-daily-range';
+            svg.append(defs, areaPath, minPath, maxPath);
 
-            const minSpan = document.createElement('span');
-            minSpan.className = 'wc-daily-min';
-            minSpan.textContent = item.minTemp || '';
+            const cols = days.map((item, idx) => {
+                const col = document.createElement('div');
+                const isToday = idx === 0;
+                const isWeekend = item.isWeekend !== undefined
+                    ? Boolean(item.isWeekend)
+                    : (item.day === 'Sat' || item.day === 'Sun');
+                col.className = 'wc-day-col'
+                    + (isToday ? ' wc-day-col--today' : '')
+                    + (idx % 2 === 1 ? ' wc-day-col--alt' : '')
+                    + (isWeekend ? ' wc-day-col--weekend' : '');
+                col.title = `${item.weekday || item.day} (${item.date || ''}): ${item.desc || ''}, ${item.minTemp} / ${item.maxTemp}`;
 
-            const barTrack = document.createElement('div');
-            barTrack.className = 'wc-daily-bar-track';
+                const head = document.createElement('div');
+                head.className = 'wc-day-head';
 
-            const barFill = document.createElement('div');
-            barFill.className = 'wc-daily-bar-fill';
-            barFill.style.left = `${leftPct.toFixed(1)}%`;
-            barFill.style.width = `${widthPct.toFixed(1)}%`;
+                const dayName = document.createElement('span');
+                dayName.className = 'wc-day-name';
+                dayName.textContent = item.weekday || (isToday ? 'Today' : (item.day || ''));
 
-            const colorStart = getTempColorHex(item.minVal, isFahrenheit);
-            const colorEnd = getTempColorHex(item.maxVal, isFahrenheit);
-            barFill.style.background = `linear-gradient(90deg, ${colorStart}, ${colorEnd})`;
-            barTrack.appendChild(barFill);
+                const subDate = document.createElement('span');
+                subDate.className = 'wc-day-subdate';
+                subDate.textContent = formatColumnSubdate(item, idx, days[idx - 1]);
 
-            if (idx === 0 && data.current && typeof data.current.tempVal === 'number' && !isNaN(data.current.tempVal) && hasRange) {
-                const clamped = Math.max(globalMin, Math.min(globalMax, data.current.tempVal));
-                const dotPct = Math.max(4, Math.min(96, ((clamped - globalMin) / span) * 100));
-                const dot = document.createElement('div');
-                dot.className = 'wc-daily-bar-dot';
-                dot.style.left = `${dotPct.toFixed(1)}%`;
-                dot.title = `Current: ${data.current.temp}`;
-                barTrack.appendChild(dot);
-            }
+                const iconSpan = document.createElement('span');
+                iconSpan.className = 'wc-day-icon';
+                renderWeatherSvg(iconSpan, item.iconKey, item.icon, item.desc);
 
-            const maxSpan = document.createElement('span');
-            maxSpan.className = 'wc-daily-max';
-            maxSpan.textContent = item.maxTemp || '';
+                head.append(dayName, subDate, iconSpan);
 
-            rangeWrap.append(minSpan, barTrack, maxSpan);
-            row.append(dayCol, iconSpan, descSpan, rangeWrap);
-            return row;
-        });
+                const maxEl = document.createElement('span');
+                maxEl.className = 'wc-day-max';
+                maxEl.textContent = formatDegreeShort(item.maxVal, item.maxTemp);
 
-        dailyListEl.replaceChildren(...dailyNodes);
+                const graphSlot = document.createElement('div');
+                graphSlot.className = 'wc-day-graph-slot';
+
+                const maxYPct = (maxPts[idx].y / graphH) * 100;
+                const minYPct = (minPts[idx].y / graphH) * 100;
+
+                const minDot = document.createElement('span');
+                minDot.className = 'wc-graph-dot wc-graph-dot--min';
+                minDot.style.top = `${minYPct.toFixed(2)}%`;
+                graphSlot.appendChild(minDot);
+
+                if (isToday) {
+                    const dayPill = document.createElement('span');
+                    dayPill.className = 'wc-graph-day-pill';
+                    dayPill.textContent = 'Day';
+                    dayPill.style.top = `${maxYPct.toFixed(2)}%`;
+                    graphSlot.appendChild(dayPill);
+                } else {
+                    const maxDot = document.createElement('span');
+                    maxDot.className = 'wc-graph-dot wc-graph-dot--max';
+                    maxDot.style.top = `${maxYPct.toFixed(2)}%`;
+                    graphSlot.appendChild(maxDot);
+                }
+
+                const minEl = document.createElement('span');
+                minEl.className = 'wc-day-min';
+                minEl.textContent = formatDegreeShort(item.minVal, item.minTemp);
+
+                col.append(head, maxEl, graphSlot, minEl);
+                return col;
+            });
+
+            chartWrap.append(...cols, svg);
+            dailyListEl.replaceChildren(chartWrap);
+            dailyListEl.scrollLeft = 0;
+        }
     }
 }
 
@@ -277,7 +383,7 @@ function syncMainWidgetFromCardData(data, serviceUrl, cityQuery, unit, provider)
 
 let isCardLoading = false;
 let weatherEventsInitialized = false;
-const DETAILED_CACHE_KEY = 'nova_detailed_weather_cache_v6';
+const DETAILED_CACHE_KEY = 'nova_detailed_weather_cache_v7';
 
 export function closeWeatherCard() {
     const card = document.getElementById('weather-card');
@@ -394,6 +500,7 @@ export function initWeatherEvents() {
     const refreshBtn = document.getElementById('wc-refresh-btn');
     const providerBadge = document.getElementById('wc-provider-badge');
     const hourlyListEl = document.getElementById('wc-hourly-list');
+    const dailyListEl = document.getElementById('wc-daily-list');
 
     if (domWeather) {
         domWeather.addEventListener('click', (e) => {
@@ -402,14 +509,17 @@ export function initWeatherEvents() {
         });
     }
 
-    if (hourlyListEl) {
-        hourlyListEl.addEventListener('wheel', (e) => {
-            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+    const bindHorizontalWheel = (el) => {
+        if (!el) return;
+        el.addEventListener('wheel', (e) => {
+            if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
                 e.preventDefault();
-                hourlyListEl.scrollLeft += e.deltaY;
+                el.scrollLeft += e.deltaY;
             }
         }, { passive: false });
-    }
+    };
+    bindHorizontalWheel(hourlyListEl);
+    bindHorizontalWheel(dailyListEl);
 
     if (providerBadge) {
         const providerCycle = ['openmeteo', 'metno', '7timer', 'wttr'];

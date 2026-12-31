@@ -679,6 +679,7 @@ export function initSettingsUI() {
             await storage.setSettings(state.settings);
             localStorage.removeItem('nova_weather_cache');
             localStorage.removeItem('nova_detailed_weather_cache_v6');
+            localStorage.removeItem('nova_detailed_weather_cache_v7');
             applySettingsToDOM();
             renderShortcuts();
             updateWeather(true);

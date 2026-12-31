@@ -481,7 +481,7 @@ export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeo
 
     const tempUnit = isFahrenheit ? '&temperature_unit=fahrenheit' : '';
     const windUnit = isFahrenheit ? '&wind_speed_unit=mph' : '&wind_speed_unit=ms';
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7${tempUnit}${windUnit}`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=10${tempUnit}${windUnit}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
     const data = await res.json();
@@ -526,12 +526,17 @@ export async function fetchOpenMeteoDetailed(city, lat, lon, isFahrenheit, timeo
     const dailyCodes = data.daily?.weathercode || [];
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-    for (let i = 0; i < Math.min(7, dailyTimes.length); i++) {
+    for (let i = 0; i < Math.min(10, dailyTimes.length); i++) {
         const dDate = new Date(`${dailyTimes[i]}T12:00:00`);
-        const dayLabel = i === 0 ? 'Today' : dayNames[dDate.getDay()];
+        const dow = dDate.getDay();
+        const dayLabel = i === 0 ? 'Today' : dayNames[dow];
         const dCond = parseWeatherCondition(dailyCodes[i], 'openmeteo', true);
         dailyList.push({
             day: dayLabel,
+            weekday: dayNames[dow],
+            dayNum: String(dDate.getDate()).padStart(2, '0'),
+            monthNum: String(dDate.getMonth() + 1).padStart(2, '0'),
+            isWeekend: dow === 0 || dow === 6,
             date: formatShortDate(dDate),
             icon: dCond.icon,
             iconKey: dCond.iconKey,
@@ -646,12 +651,17 @@ export async function fetchMetNorwayDetailed(city, lat, lon, isFahrenheit, timeo
     const dailyList = [];
     let dayIndex = 0;
     for (const [dayKey, entry] of daysMap.entries()) {
-        if (dayIndex >= 7) break;
+        if (dayIndex >= 10) break;
         const dDate = new Date(`${dayKey}T12:00:00`);
-        const dayLabel = dayIndex === 0 ? 'Today' : dayNames[dDate.getDay()];
+        const dow = dDate.getDay();
+        const dayLabel = dayIndex === 0 ? 'Today' : dayNames[dow];
         const dCond = parseMetNorwaySymbol(entry.sym);
         dailyList.push({
             day: dayLabel,
+            weekday: dayNames[dow],
+            dayNum: String(dDate.getDate()).padStart(2, '0'),
+            monthNum: String(dDate.getMonth() + 1).padStart(2, '0'),
+            isWeekend: dow === 0 || dow === 6,
             date: formatShortDate(dDate),
             icon: dCond.icon,
             iconKey: dCond.iconKey,
